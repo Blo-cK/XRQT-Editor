@@ -1,0 +1,1231 @@
+(function (global) {
+  "use strict";
+
+  const SurveyEditor = (global.SurveyEditor = global.SurveyEditor || {});
+  const Survey = global.Survey;
+  const State = SurveyEditor.State;
+  const Schema = SurveyEditor.Schema;
+  const Icons = SurveyEditor.Icons;
+  const Modals = SurveyEditor.Modals;
+
+  let rootEl = null;
+  let pageViewMode = "all"; // "all" or "single"
+  let dragElementName = null;
+
+  function getActiveLocaleKey(survey) {
+    return ""; // Always edit default locale string directly on the Designer canvas
+  }
+
+  function getLocText(obj, propName) {
+    const locStr = Schema.getLocalizableString(obj, propName);
+    if (!locStr) return obj[propName] || "";
+    const txt = locStr.getLocaleText("");
+    return txt !== undefined && txt !== null ? txt : "";
+  }
+
+  function setLocText(obj, propName, value) {
+    const locStr = Schema.getLocalizableString(obj, propName);
+    if (locStr) {
+      locStr.setLocaleText("", value);
+    } else {
+      obj[propName] = value;
+    }
+  }
+
+  function isDescendantOrSelf(containerObj, candidateName) {
+    if (!containerObj) return false;
+    if (containerObj.name === candidateName) return true;
+    const owner = Schema.findElementByName(State.getSurvey(), candidateName);
+    if (!owner) return false;
+    let found = false;
+    Schema.walkElements([owner], function (child) {
+      if (child === containerObj || (containerObj.parentQuestion && child === containerObj.parentQuestion)) {
+        found = true;
+      }
+    });
+    return found;
+  }
+
+  function resolveContainerByDescriptor(survey, containerKind, containerName) {
+    if (containerKind === "page") {
+      return survey.getPageByName(containerName);
+    }
+    const el = Schema.findElementByName(survey, containerName);
+    if (!el) return null;
+    if (containerKind === "panel" && el.isPanel) return el;
+    if (containerKind === "paneldynamic" && el.getType() === "paneldynamic") return el.template;
+    return null;
+  }
+
+  function handleDropOnContainer(ev, containerKind, containerName, targetIndex) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const survey = State.getSurvey();
+    const targetContainer = resolveContainerByDescriptor(survey, containerKind, containerName);
+    if (!targetContainer) return;
+
+    let payload = "";
+    if (ev.dataTransfer) {
+      try {
+        payload = ev.dataTransfer.getData("text/plain") || "";
+      } catch (e) {}
+    }
+    const tbType = payload.indexOf("toolbox:") === 0 ? payload.slice(8) : SurveyEditor.Toolbox.getDraggingType();
+    const moveName = payload.indexOf("move:") === 0 ? payload.slice(5) : dragElementName;
+
+    if (tbType) {
+      const newEl = Schema.createElement(tbType, survey);
+      if (!newEl) return;
+      if (typeof targetIndex === "number" && targetIndex >= 0) {
+        targetContainer.addElement(newEl, targetIndex);
+      } else {
+        targetContainer.addElement(newEl);
+      }
+      SurveyEditor.Toolbox.clearDraggingType();
+      State.selectTarget({ kind: "element", name: newEl.name });
+      State.commitChange("Add " + Schema.getTypeLabel(tbType));
+      return;
+    }
+
+    if (moveName) {
+      dragElementName = null;
+      const el = Schema.findElementByName(survey, moveName);
+      if (!el || el.getType() === "page") return;
+      if (isDescendantOrSelf(targetContainer, moveName) || containerName === moveName) return;
+
+      const parentInfo = Schema.getParentContainer(survey, el);
+      if (!parentInfo) return;
+
+      let adjustedIndex = typeof targetIndex === "number" ? targetIndex : (targetContainer.elements || []).length;
+      if (parentInfo.container === targetContainer && parentInfo.index < adjustedIndex) {
+        adjustedIndex--;
+      }
+      parentInfo.container.removeElement(el);
+      targetContainer.addElement(el, Math.max(0, adjustedIndex));
+      State.selectTarget({ kind: "element", name: el.name });
+      State.commitChange("Move " + el.name);
+    }
+  }
+
+  function renderChoiceBody(el) {
+    const type = el.getType();
+    const choices = el.choices || [];
+    let html = '<div class="sjs-ed-q-body sjs-ed-choices-body">';
+
+    if (type === "imagepicker") {
+      html += '<div class="sjs-ed-imgpicker-grid">';
+      choices.forEach(function (ch, idx) {
+        const val = ch.value !== undefined ? String(ch.value) : "";
+        const txt = getLocText(ch, "text");
+        const imgUrl = ch.imageLink || "";
+        html += '<div class="sjs-ed-imgpicker-card" data-choice-idx="' + idx + '">';
+        html += '<div class="sjs-ed-imgpicker-thumb">';
+        if (imgUrl) {
+          html += '<img src="' + Schema.escapeHtml(imgUrl) + '" alt="' + Schema.escapeHtml(txt || val) + '">';
+        } else {
+          html += '<span>No Image</span>';
+        }
+        html += "</div>";
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" placeholder="Label" value="' + Schema.escapeHtml(txt || val) + '">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value" value="' + Schema.escapeHtml(val) + '">';
+        html += '<div class="sjs-ed-imgpicker-actions">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-img" placeholder="Image URL or Base64..." value="' + Schema.escapeHtml(imgUrl) + '">';
+        html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-choice-del" title="Remove">' + Icons.ui("trash") + "</button>";
+        html += "</div>";
+        html += "</div>";
+      });
+      html += "</div>";
+    } else {
+      choices.forEach(function (ch, idx) {
+        const val = ch.value !== undefined ? String(ch.value) : "";
+        const txt = getLocText(ch, "text");
+        let indicator = '<span class="sjs-ed-ind-radio"></span>';
+        if (type === "checkbox") indicator = '<span class="sjs-ed-ind-check"></span>';
+        else if (type === "dropdown" || type === "tagbox") indicator = '<span class="sjs-ed-ind-num">' + (idx + 1) + ".</span>";
+        else if (type === "ranking") indicator = '<span class="sjs-ed-ind-rank">::</span>';
+        else if (type === "buttongroup") indicator = '<span class="sjs-ed-ind-btn">[ ]</span>';
+
+        html += '<div class="sjs-ed-choice-row" data-choice-idx="' + idx + '">';
+        html += indicator;
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" value="' + Schema.escapeHtml(txt || val) + '" placeholder="Display text">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" value="' + Schema.escapeHtml(val) + '" placeholder="value" title="Stored JSON value">';
+        html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-choice-del" title="Delete choice">' + Icons.ui("trash") + "</button>";
+        html += "</div>";
+      });
+    }
+
+    html += '<div class="sjs-ed-inline-actions">';
+    html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-choice">' + Icons.ui("plus") + " Add Choice</button>";
+    html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-fast-choices">Fast Entry</button>';
+    if (type === "radiogroup" || type === "checkbox" || type === "dropdown" || type === "tagbox") {
+      html +=
+        '<label class="sjs-ed-mini-chk"><input type="checkbox" class="sjs-ed-quick-prop" data-qprop="showOtherItem"' +
+        (el.showOtherItem ? " checked" : "") +
+        "> Other</label>";
+      html +=
+        '<label class="sjs-ed-mini-chk"><input type="checkbox" class="sjs-ed-quick-prop" data-qprop="showNoneItem"' +
+        (el.showNoneItem ? " checked" : "") +
+        "> None</label>";
+    }
+    if (type === "checkbox") {
+      html +=
+        '<label class="sjs-ed-mini-chk"><input type="checkbox" class="sjs-ed-quick-prop" data-qprop="showSelectAllItem"' +
+        (el.showSelectAllItem ? " checked" : "") +
+        "> Select All</label>";
+    }
+    html += "</div></div>";
+    return html;
+  }
+
+  function renderMatrixBody(el) {
+    const type = el.getType();
+    const cols = el.columns || [];
+    const rows = el.rows || [];
+    let html = '<div class="sjs-ed-q-body sjs-ed-matrix-body">';
+    html += '<div class="sjs-ed-matrix-scroll"><table class="sjs-ed-matrix-table"><thead><tr><th>';
+    if (type !== "matrixdynamic") html += "Rows \\ Columns";
+    else html += "Dynamic Rows";
+    html += "</th>";
+
+    cols.forEach(function (col, cIdx) {
+      if (type === "matrix") {
+        const val = col.value !== undefined ? String(col.value) : "";
+        const txt = getLocText(col, "text") || val;
+        html += '<th data-mcol-idx="' + cIdx + '">';
+        html += '<div class="sjs-ed-mhead-cell">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mcol-text" value="' + Schema.escapeHtml(txt) + '">';
+        html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mcol-del" title="Remove column">' + Icons.ui("close") + "</button>";
+        html += "</div></th>";
+      } else {
+        const cTitle = getLocText(col, "title") || col.name;
+        html += '<th data-mcol-name="' + Schema.escapeHtml(col.name) + '">';
+        html += '<div class="sjs-ed-mhead-cell">';
+        html +=
+          '<button type="button" class="sjs-ed-mcol-select" data-col-name="' +
+          Schema.escapeHtml(col.name) +
+          '" title="Click to configure column properties">' +
+          Schema.escapeHtml(cTitle) +
+          ' <span class="sjs-ed-mcol-type">(' +
+          Schema.escapeHtml(col.cellType || "default") +
+          ")</span></button>";
+        html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mdcol-del" data-col-name="' + Schema.escapeHtml(col.name) + '" title="Remove column">' + Icons.ui("close") + "</button>";
+        html += "</div></th>";
+      }
+    });
+    html += "</tr></thead><tbody>";
+
+    if (type === "matrixdynamic") {
+      html += "<tr><td class=\"sjs-ed-m-dyn-label\">Row 1 (template)</td>";
+      cols.forEach(function (col) {
+        html += '<td><span class="sjs-ed-cell-mock">' + Schema.escapeHtml(col.cellType === "default" ? el.cellType || "dropdown" : col.cellType) + "</span></td>";
+      });
+      html += "</tr>";
+    } else {
+      rows.forEach(function (r, rIdx) {
+        const rVal = r.value !== undefined ? String(r.value) : "";
+        const rTxt = getLocText(r, "text") || rVal;
+        html += '<tr data-mrow-idx="' + rIdx + '"><td><div class="sjs-ed-mrow-cell">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mrow-text" value="' + Schema.escapeHtml(rTxt) + '">';
+        html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mrow-del" title="Remove row">' + Icons.ui("close") + "</button>";
+        html += "</div></td>";
+        cols.forEach(function (col) {
+          if (type === "matrix") {
+            html += '<td><span class="sjs-ed-ind-radio"></span></td>';
+          } else {
+            html += '<td><span class="sjs-ed-cell-mock">' + Schema.escapeHtml(col.cellType === "default" ? el.cellType || "dropdown" : col.cellType) + "</span></td>";
+          }
+        });
+        html += "</tr>";
+      });
+    }
+
+    html += "</tbody></table></div>";
+    html += '<div class="sjs-ed-inline-actions">';
+    html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-mcol">' + Icons.ui("plus") + " Add Column</button>";
+    if (type !== "matrixdynamic") {
+      html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-mrow">' + Icons.ui("plus") + " Add Row</button>";
+    }
+    html += "</div></div>";
+    return html;
+  }
+
+  function renderMultipleTextBody(el) {
+    const items = el.items || [];
+    let html = '<div class="sjs-ed-q-body sjs-ed-mt-body">';
+    items.forEach(function (it, idx) {
+      const lbl = getLocText(it, "title") || it.name;
+      html += '<div class="sjs-ed-mt-row" data-mt-idx="' + idx + '">';
+      html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mt-title" value="' + Schema.escapeHtml(lbl) + '" placeholder="Label">';
+      html += '<span class="sjs-ed-mock-input sjs-ed-mt-mock">' + Schema.escapeHtml(it.placeholder || it.inputType || "text") + "</span>";
+      html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-mt-config" data-mt-name="' + Schema.escapeHtml(it.name) + '">Props</button>';
+      html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mt-del" title="Remove item">' + Icons.ui("trash") + "</button>";
+      html += "</div>";
+    });
+    html += '<div class="sjs-ed-inline-actions"><button type="button" class="sjs-ed-btn-xs sjs-ed-add-mt">' + Icons.ui("plus") + " Add Text Item</button></div>";
+    html += "</div>";
+    return html;
+  }
+
+  function renderSimpleQuestionBody(el) {
+    const type = el.getType();
+    if (["radiogroup", "checkbox", "dropdown", "tagbox", "buttongroup", "ranking", "imagepicker"].indexOf(type) !== -1) {
+      return renderChoiceBody(el);
+    }
+    if (type === "matrix" || type === "matrixdropdown" || type === "matrixdynamic") {
+      return renderMatrixBody(el);
+    }
+    if (type === "multipletext") {
+      return renderMultipleTextBody(el);
+    }
+
+    let html = '<div class="sjs-ed-q-body">';
+    if (type === "text") {
+      html +=
+        '<div class="sjs-ed-mock-input">' +
+        Schema.escapeHtml(el.placeholder || "Single-line text (" + (el.inputType || "text") + (el.maskType && el.maskType !== "none" ? ", mask: " + el.maskType : "") + ")") +
+        "</div>";
+    } else if (type === "comment") {
+      html += '<div class="sjs-ed-mock-textarea">' + Schema.escapeHtml(el.placeholder || "Multi-line comment input (" + (el.rows || 4) + " rows)") + "</div>";
+    } else if (type === "boolean") {
+      html +=
+        '<div class="sjs-ed-mock-boolean"><span class="sjs-ed-bool-pill">' +
+        Schema.escapeHtml(getLocText(el, "labelFalse") || "No") +
+        '</span><span class="sjs-ed-bool-track"><span></span></span><span class="sjs-ed-bool-pill">' +
+        Schema.escapeHtml(getLocText(el, "labelTrue") || "Yes") +
+        "</span></div>";
+    } else if (type === "rating") {
+      const min = el.rateMin !== undefined ? el.rateMin : 1;
+      const max = el.rateMax !== undefined ? el.rateMax : 5;
+      const step = el.rateStep || 1;
+      const rateType = el.rateType || "labels";
+      html += '<div class="sjs-ed-mock-rating">';
+      if (el.minRateDescription) html += '<span class="sjs-ed-rate-desc">' + Schema.escapeHtml(el.minRateDescription) + "</span>";
+      const values = el.rateValues && el.rateValues.length > 0 ? el.rateValues.map(function (v) { return v.text || v.value; }) : [];
+      if (values.length === 0) {
+        for (let v = min; v <= max && values.length < 12; v += step) values.push(v);
+      }
+      values.forEach(function (v) {
+        html += '<span class="sjs-ed-rate-chip">' + (rateType === "stars" ? "★" : rateType === "smileys" ? "☺" : Schema.escapeHtml(v)) + "</span>";
+      });
+      if (el.maxRateDescription) html += '<span class="sjs-ed-rate-desc">' + Schema.escapeHtml(el.maxRateDescription) + "</span>";
+      html += "</div>";
+    } else if (type === "slider") {
+      html +=
+        '<div class="sjs-ed-mock-slider"><span>' +
+        Schema.escapeHtml(el.min !== undefined ? el.min : 0) +
+        '</span><div class="sjs-ed-slider-track"><div class="sjs-ed-slider-thumb"></div></div><span>' +
+        Schema.escapeHtml(el.max !== undefined ? el.max : 100) +
+        "</span></div>";
+    } else if (type === "html") {
+      html += '<div class="sjs-ed-mock-html">' + (getLocText(el, "html") || "<em>Empty HTML block</em>") + "</div>";
+    } else if (type === "image") {
+      if (el.imageLink) {
+        html += '<div class="sjs-ed-mock-img"><img src="' + Schema.escapeHtml(el.imageLink) + '" alt="' + Schema.escapeHtml(el.altText || "") + '"></div>';
+      } else {
+        html += '<div class="sjs-ed-mock-placeholder">Set <code>imageLink</code> URL or upload Base64 image in Property Grid</div>';
+      }
+    } else if (type === "expression") {
+      html +=
+        '<div class="sjs-ed-mock-expr"><code>' +
+        Schema.escapeHtml(el.expression || "Click Magic Wand or enter formula expression...") +
+        "</code></div>";
+    } else if (type === "file") {
+      html +=
+        '<div class="sjs-ed-mock-file">' +
+        Icons.forType("file") +
+        " Drop or choose file" +
+        (el.allowMultiple ? " (multiple)" : "") +
+        (el.acceptedTypes ? " · " + Schema.escapeHtml(el.acceptedTypes) : "") +
+        "</div>";
+    } else if (type === "signaturepad") {
+      html += '<div class="sjs-ed-mock-sig"><span>Sign here (Canvas ' + (el.signatureWidth || 300) + "×" + (el.signatureHeight || 200) + ")</span></div>";
+    } else if (type === "filter") {
+      html += '<div class="sjs-ed-mock-placeholder">Filter builder (source: ' + Schema.escapeHtml(el.source || "unset") + ")</div>";
+    } else {
+      html += '<div class="sjs-ed-mock-placeholder">Element type: ' + Schema.escapeHtml(type) + "</div>";
+    }
+    html += "</div>";
+    return html;
+  }
+
+  function renderStatusBadges(el) {
+    const badges = [];
+    if (el.visible === false) badges.push('<span class="sjs-ed-badge warn">Hidden</span>');
+    if (el.readOnly) badges.push('<span class="sjs-ed-badge">Read-Only</span>');
+    if (el.visibleIf) badges.push('<span class="sjs-ed-badge logic">visibleIf</span>');
+    if (el.enableIf) badges.push('<span class="sjs-ed-badge logic">enableIf</span>');
+    if (el.requiredIf) badges.push('<span class="sjs-ed-badge logic">requiredIf</span>');
+    if (el.validators && el.validators.length > 0) badges.push('<span class="sjs-ed-badge">Validators: ' + el.validators.length + "</span>");
+    if (el.maskType && el.maskType !== "none") badges.push('<span class="sjs-ed-badge">Mask: ' + Schema.escapeHtml(el.maskType) + "</span>");
+    return badges.length ? '<div class="sjs-ed-el-badges">' + badges.join("") + "</div>" : "";
+  }
+
+  function renderElementCard(el, index, totalCount, containerKind, containerName) {
+    const type = el.getType ? el.getType() : "text";
+    const selectedDesc = State.getSelectedDescriptor();
+    const isSelected =
+      selectedDesc &&
+      ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
+        ((selectedDesc.kind === "matrixcolumn" || selectedDesc.kind === "multipletextitem") && selectedDesc.ownerName === el.name));
+    const isContainer = el.isPanel || type === "paneldynamic";
+    const isConvertible = !isContainer && Schema.CONVERTIBLE_TYPES.indexOf(type) !== -1;
+
+    let html =
+      '<div class="sjs-ed-el-card ' +
+      (isSelected ? "selected " : "") +
+      (isContainer ? "is-container " : "") +
+      '" draggable="true" data-el-name="' +
+      Schema.escapeHtml(el.name) +
+      '" data-parent-kind="' +
+      Schema.escapeHtml(containerKind) +
+      '" data-parent-name="' +
+      Schema.escapeHtml(containerName) +
+      '" data-el-index="' +
+      index +
+      '">';
+
+    html += '<div class="sjs-ed-el-top">';
+    html += '<div class="sjs-ed-el-identity">';
+    html += '<span class="sjs-ed-drag-handle" title="Drag to reorder">' + Icons.ui("drag") + "</span>";
+    html += '<span class="sjs-ed-type-pill">' + Icons.forType(type) + "<span>" + Schema.escapeHtml(Schema.getTypeShortLabel(type)) + "</span></span>";
+    html +=
+      '<input type="text" class="sjs-ed-el-name-input" value="' +
+      Schema.escapeHtml(el.name) +
+      '" title="JSON question name (unique identifier)" aria-label="Question JSON name">';
+    html += "</div>";
+
+    html += '<div class="sjs-ed-adorners">';
+    if (isConvertible) {
+      html += '<select class="sjs-ed-adorner-select sjs-ed-convert-sel" title="Convert question type">';
+      Schema.CONVERTIBLE_TYPES.forEach(function (t) {
+        html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t)) + "</option>";
+      });
+      html += "</select>";
+    }
+    if (!el.isPanel && type !== "html" && type !== "image" && type !== "expression" && type !== "filter") {
+      html +=
+        '<button type="button" class="sjs-ed-adorner-btn sjs-ed-req-btn ' +
+        (el.isRequired ? "active" : "") +
+        '" title="Toggle Required">*</button>';
+    }
+    html += '<button type="button" class="sjs-ed-adorner-btn sjs-ed-logic-btn" title="Edit visibility condition (visibleIf)">' + Icons.ui("wand") + "</button>";
+    html += '<button type="button" class="sjs-ed-adorner-btn sjs-ed-move-up"' + (index === 0 ? " disabled" : "") + ' title="Move Up">' + Icons.ui("up") + "</button>";
+    html += '<button type="button" class="sjs-ed-adorner-btn sjs-ed-move-down"' + (index >= totalCount - 1 ? " disabled" : "") + ' title="Move Down">' + Icons.ui("down") + "</button>";
+    html += '<button type="button" class="sjs-ed-adorner-btn sjs-ed-dup-btn" title="Duplicate">' + Icons.ui("copy") + "</button>";
+    html += '<button type="button" class="sjs-ed-adorner-btn danger sjs-ed-del-btn" title="Delete">' + Icons.ui("trash") + "</button>";
+    html += "</div></div>";
+
+    if (type !== "html" && type !== "image") {
+      const titleVal = getLocText(el, "title");
+      const descVal = getLocText(el, "description");
+      html += '<div class="sjs-ed-el-titles">';
+      html +=
+        '<input type="text" class="sjs-ed-el-title-input" value="' +
+        Schema.escapeHtml(titleVal) +
+        '" placeholder="' +
+        Schema.escapeHtml(el.name + " title...") +
+        '">';
+      html +=
+        '<input type="text" class="sjs-ed-el-desc-input" value="' +
+        Schema.escapeHtml(descVal) +
+        '" placeholder="Optional description...">';
+      html += "</div>";
+    }
+
+    html += renderStatusBadges(el);
+
+    if (el.isPanel) {
+      html += '<div class="sjs-ed-nested-zone">';
+      html += renderElementsDropzone(el.elements || [], "panel", el.name, "Drop elements into Panel or click Add");
+      html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-inner" data-inner-kind="panel" data-inner-name="' + Schema.escapeHtml(el.name) + '">' + Icons.ui("plus") + " Add Question to Panel</button>";
+      html += "</div>";
+    } else if (type === "paneldynamic") {
+      html += '<div class="sjs-ed-nested-zone is-dynamic">';
+      html += '<div class="sjs-ed-nested-lbl">Dynamic Panel Template Elements (repeated per entry)</div>';
+      html += renderElementsDropzone(el.templateElements || [], "paneldynamic", el.name, "Drop template questions here");
+      html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-inner" data-inner-kind="paneldynamic" data-inner-name="' + Schema.escapeHtml(el.name) + '">' + Icons.ui("plus") + " Add Question to Template</button>";
+      html += "</div>";
+    } else {
+      html += renderSimpleQuestionBody(el);
+    }
+
+    html += "</div>";
+    return html;
+  }
+
+  function renderElementsDropzone(elements, containerKind, containerName, emptyText) {
+    let html =
+      '<div class="sjs-ed-dropzone" data-dz-kind="' +
+      Schema.escapeHtml(containerKind) +
+      '" data-dz-name="' +
+      Schema.escapeHtml(containerName) +
+      '">';
+    if (!elements || elements.length === 0) {
+      if (containerKind === "page") {
+        html += '<div class="sjs-ed-empty-dz sjs-ed-empty-welcome" data-dz-index="0">';
+        html += '<div class="sjs-ed-empty-title">' + Schema.escapeHtml(emptyText || "This page is empty — drag from the Toolbox or add a question:") + "</div>";
+        html += '<div class="sjs-ed-empty-quick">';
+        [
+          ["text", "Single-Line Input"],
+          ["radiogroup", "Radio Group"],
+          ["checkbox", "Checkboxes"],
+          ["dropdown", "Dropdown"],
+          ["rating", "Rating Scale"],
+          ["matrix", "Matrix"]
+        ].forEach(function (pair) {
+          html +=
+            '<button type="button" class="sjs-ed-btn-xs sjs-ed-quick-add-el" data-qa-kind="' +
+            Schema.escapeHtml(containerKind) +
+            '" data-qa-name="' +
+            Schema.escapeHtml(containerName) +
+            '" data-qa-type="' +
+            pair[0] +
+            '">' +
+            Icons.ui("plus") +
+            " " +
+            pair[1] +
+            "</button>";
+        });
+        html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-quick-template">Load Sample Survey</button>';
+        html += "</div></div>";
+      } else {
+        html +=
+          '<div class="sjs-ed-empty-dz" data-dz-index="0">' +
+          Schema.escapeHtml(emptyText || "Drag question from Toolbox or click a Toolbox item to add") +
+          "</div>";
+      }
+    } else {
+      elements.forEach(function (el, idx) {
+        html += renderElementCard(el, idx, elements.length, containerKind, containerName);
+      });
+    }
+    html += "</div>";
+    return html;
+  }
+
+  function render() {
+    if (!rootEl) return;
+    const survey = State.getSurvey();
+    const pages = survey.pages || [];
+    const currentPageName = State.getCurrentPageName();
+    const selectedDesc = State.getSelectedDescriptor();
+
+    let html = '<div class="sjs-ed-designer-toolbar">';
+    html += '<div class="sjs-ed-page-pills">';
+    pages.forEach(function (pg, idx) {
+      const isCur = pg.name === currentPageName;
+      html +=
+        '<button type="button" class="sjs-ed-page-pill ' +
+        (isCur ? "active" : "") +
+        '" data-page-nav="' +
+        Schema.escapeHtml(pg.name) +
+        '">' +
+        Schema.escapeHtml(pg.title || pg.name || "Page " + (idx + 1)) +
+        "</button>";
+    });
+    html += '<button type="button" class="sjs-ed-page-pill add-page" title="Add New Page">' + Icons.ui("plus") + " Add Page</button>";
+    html += "</div>";
+
+    html += '<div class="sjs-ed-view-mode">';
+    html += '<button type="button" class="sjs-ed-btn-xs ' + (pageViewMode === "all" ? "active" : "") + '" data-pvm="all">All Pages</button>';
+    html += '<button type="button" class="sjs-ed-btn-xs ' + (pageViewMode === "single" ? "active" : "") + '" data-pvm="single">Active Page</button>';
+    html += "</div>";
+    html += "</div>";
+
+    html += '<div class="sjs-ed-canvas-scroll">';
+
+    // Survey Header Card
+    const surveySel = !selectedDesc || selectedDesc.kind === "survey";
+    html += '<div class="sjs-ed-survey-card ' + (surveySel ? "selected" : "") + '" data-select-survey="1">';
+    html += '<div class="sjs-ed-survey-card-row">';
+    if (survey.logo) {
+      html += '<img class="sjs-ed-survey-logo" src="' + Schema.escapeHtml(survey.logo) + '" alt="Survey Logo">';
+    }
+    html += '<div class="sjs-ed-survey-titles">';
+    html +=
+      '<input type="text" class="sjs-ed-survey-title-input" value="' +
+      Schema.escapeHtml(getLocText(survey, "title")) +
+      '" placeholder="Survey Title">';
+    html +=
+      '<input type="text" class="sjs-ed-survey-desc-input" value="' +
+      Schema.escapeHtml(getLocText(survey, "description")) +
+      '" placeholder="Optional survey description...">';
+    html += "</div>";
+    html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-select-survey-props">' + Icons.ui("settings") + " Survey Settings</button>";
+    html += "</div></div>";
+
+    // Pages
+    const visiblePages = pageViewMode === "single" ? pages.filter(function (p) { return p.name === currentPageName; }) : pages;
+    visiblePages.forEach(function (page) {
+      const pIdx = pages.indexOf(page);
+      const isPgSel = selectedDesc && selectedDesc.kind === "page" && selectedDesc.name === page.name;
+      html += '<div class="sjs-ed-page-card ' + (isPgSel ? "selected" : "") + '" data-page-card="' + Schema.escapeHtml(page.name) + '">';
+      html += '<div class="sjs-ed-page-header">';
+      html += '<div class="sjs-ed-page-title-wrap">';
+      html += '<span class="sjs-ed-page-badge">' + Schema.escapeHtml(page.name) + "</span>";
+      html +=
+        '<input type="text" class="sjs-ed-page-title-input" value="' +
+        Schema.escapeHtml(getLocText(page, "title")) +
+        '" placeholder="Page ' +
+        (pIdx + 1) +
+        ' Title">';
+      html += "</div>";
+      html += '<div class="sjs-ed-adorners">';
+      if (page.visibleIf) html += '<span class="sjs-ed-badge logic">visibleIf</span>';
+      html += '<button type="button" class="sjs-ed-adorner-btn sjs-ed-pg-up"' + (pIdx === 0 ? " disabled" : "") + ' title="Move Page Up">' + Icons.ui("up") + "</button>";
+      html += '<button type="button" class="sjs-ed-adorner-btn sjs-ed-pg-down"' + (pIdx >= pages.length - 1 ? " disabled" : "") + ' title="Move Page Down">' + Icons.ui("down") + "</button>";
+      html += '<button type="button" class="sjs-ed-adorner-btn sjs-ed-pg-dup" title="Duplicate Page">' + Icons.ui("copy") + "</button>";
+      html += '<button type="button" class="sjs-ed-adorner-btn danger sjs-ed-pg-del"' + (pages.length <= 1 ? " disabled" : "") + ' title="Delete Page">' + Icons.ui("trash") + "</button>";
+      html += "</div></div>";
+
+      html +=
+        '<input type="text" class="sjs-ed-page-desc-input" value="' +
+        Schema.escapeHtml(getLocText(page, "description")) +
+        '" placeholder="Optional page description...">';
+
+      html += renderElementsDropzone(page.elements || [], "page", page.name, "Drag a question here or click any item in the Toolbox");
+
+      html += '<div class="sjs-ed-page-footer">';
+      html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
+      html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-panel" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Panel</button>";
+      html += "</div>";
+      html += "</div>";
+    });
+
+    html += "</div>";
+
+    const prevScroll = rootEl.querySelector(".sjs-ed-canvas-scroll")?.scrollTop || 0;
+    rootEl.innerHTML = html;
+    const scrollEl = rootEl.querySelector(".sjs-ed-canvas-scroll");
+    if (scrollEl) scrollEl.scrollTop = prevScroll;
+
+    bindEvents();
+  }
+
+  function bindEvents() {
+    const survey = State.getSurvey();
+
+    // Page navigation bar
+    rootEl.querySelectorAll("[data-page-nav]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const name = btn.getAttribute("data-page-nav");
+        State.setCurrentPageName(name);
+        State.selectTarget({ kind: "page", name: name });
+        const card = rootEl.querySelector('.sjs-ed-page-card[data-page-card="' + CSS.escape(name) + '"]');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    rootEl.querySelector(".add-page").addEventListener("click", function () {
+      const name = Schema.generateUniqueName(survey, "page");
+      const pg = survey.addNewPage(name);
+      pg.title = "Page " + survey.pages.length;
+      State.setCurrentPageName(pg.name);
+      State.selectTarget({ kind: "page", name: pg.name });
+      State.commitChange("Add Page");
+    });
+
+    rootEl.querySelectorAll("[data-pvm]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        pageViewMode = btn.getAttribute("data-pvm");
+        render();
+      });
+    });
+
+    // Survey Card
+    const surveyCard = rootEl.querySelector("[data-select-survey]");
+    surveyCard.addEventListener("click", function (ev) {
+      if (ev.target.closest("input,textarea,select,button,label")) return;
+      State.selectTarget({ kind: "survey" });
+    });
+    surveyCard.addEventListener("focusin", function (ev) {
+      if (ev.target.closest(".sjs-ed-page-card,.sjs-ed-el-card")) return;
+      updateSelectionClassesInPlace({ kind: "survey" });
+      State.selectTarget({ kind: "survey" }, { fromDesignerFocus: true });
+    });
+    rootEl.querySelector(".sjs-ed-select-survey-props").addEventListener("click", function () {
+      State.selectTarget({ kind: "survey" });
+    });
+    const surveyTitleIn = rootEl.querySelector(".sjs-ed-survey-title-input");
+    surveyTitleIn.addEventListener("input", function () {
+      setLocText(survey, "title", surveyTitleIn.value);
+      State.scheduleDebouncedCommit("Edit Survey Title");
+    });
+    surveyTitleIn.addEventListener("blur", function () {
+      State.flushDebouncedCommit();
+    });
+    const surveyDescIn = rootEl.querySelector(".sjs-ed-survey-desc-input");
+    surveyDescIn.addEventListener("input", function () {
+      setLocText(survey, "description", surveyDescIn.value);
+      State.scheduleDebouncedCommit("Edit Survey Description");
+    });
+    surveyDescIn.addEventListener("blur", function () {
+      State.flushDebouncedCommit();
+    });
+
+    // Empty page quick-add buttons
+    rootEl.querySelectorAll(".sjs-ed-quick-add-el").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const kind = btn.getAttribute("data-qa-kind");
+        const name = btn.getAttribute("data-qa-name");
+        const type = btn.getAttribute("data-qa-type");
+        const container = resolveContainerByDescriptor(survey, kind, name);
+        if (!container) return;
+        const el = Schema.createElement(type, survey);
+        if (!el) return;
+        container.addElement(el);
+        State.selectTarget({ kind: "element", name: el.name });
+        State.commitChange("Add " + Schema.getTypeLabel(type));
+      });
+    });
+    rootEl.querySelectorAll(".sjs-ed-quick-template").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        Modals.openNewSurveyModal();
+      });
+    });
+
+    // Page Cards
+    rootEl.querySelectorAll(".sjs-ed-page-card").forEach(function (pgCard) {
+      const pgName = pgCard.getAttribute("data-page-card");
+      const page = survey.getPageByName(pgName);
+      if (!page) return;
+
+      pgCard.addEventListener("click", function (ev) {
+        if (ev.target.closest(".sjs-ed-el-card,input,textarea,button,select,label")) return;
+        State.setCurrentPageName(pgName);
+        State.selectTarget({ kind: "page", name: pgName });
+      });
+      pgCard.addEventListener("focusin", function (ev) {
+        if (ev.target.closest(".sjs-ed-el-card")) return;
+        updateSelectionClassesInPlace({ kind: "page", name: pgName });
+        State.selectTarget({ kind: "page", name: pgName }, { fromDesignerFocus: true });
+      });
+
+      const pgTitle = pgCard.querySelector(".sjs-ed-page-title-input");
+      pgTitle.addEventListener("input", function () {
+        setLocText(page, "title", pgTitle.value);
+        State.scheduleDebouncedCommit("Edit Page Title");
+      });
+      pgTitle.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+
+      const pgDesc = pgCard.querySelector(".sjs-ed-page-desc-input");
+      pgDesc.addEventListener("input", function () {
+        setLocText(page, "description", pgDesc.value);
+        State.scheduleDebouncedCommit("Edit Page Description");
+      });
+      pgDesc.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+
+      pgCard.querySelector(".sjs-ed-pg-up").addEventListener("click", function () {
+        const idx = survey.pages.indexOf(page);
+        if (idx > 0) {
+          const arr = survey.pages;
+          arr.splice(idx, 1);
+          arr.splice(idx - 1, 0, page);
+          State.commitChange("Move Page Up");
+        }
+      });
+      pgCard.querySelector(".sjs-ed-pg-down").addEventListener("click", function () {
+        const idx = survey.pages.indexOf(page);
+        if (idx >= 0 && idx < survey.pages.length - 1) {
+          const arr = survey.pages;
+          arr.splice(idx, 1);
+          arr.splice(idx + 1, 0, page);
+          State.commitChange("Move Page Down");
+        }
+      });
+      pgCard.querySelector(".sjs-ed-pg-dup").addEventListener("click", function () {
+        const json = page.toJSON();
+        const newPgName = Schema.generateUniqueName(survey, "page");
+        json.name = newPgName;
+        // Rename inner elements uniquely
+        function renameJsonElements(arr) {
+          (arr || []).forEach(function (item) {
+            item.name = Schema.generateUniqueName(survey, item.type === "panel" ? "panel" : "question");
+            if (item.elements) renameJsonElements(item.elements);
+            if (item.templateElements) renameJsonElements(item.templateElements);
+          });
+        }
+        renameJsonElements(json.elements);
+        const idx = survey.pages.indexOf(page);
+        const created = survey.addNewPage(newPgName, idx + 1);
+        new Survey.JsonObject().toObject(json, created);
+        State.setCurrentPageName(created.name);
+        State.selectTarget({ kind: "page", name: created.name });
+        State.commitChange("Duplicate Page");
+      });
+      pgCard.querySelector(".sjs-ed-pg-del").addEventListener("click", function () {
+        if (survey.pages.length <= 1) return;
+        survey.removePage(page);
+        State.setCurrentPageName(survey.pages[0].name);
+        State.selectTarget({ kind: "page", name: survey.pages[0].name });
+        State.commitChange("Delete Page");
+      });
+      pgCard.querySelector(".sjs-ed-pg-add-q").addEventListener("click", function () {
+        const q = Schema.createElement("text", survey);
+        page.addElement(q);
+        State.setCurrentPageName(page.name);
+        State.selectTarget({ kind: "element", name: q.name });
+        State.commitChange("Add Question");
+      });
+      pgCard.querySelector(".sjs-ed-pg-add-panel").addEventListener("click", function () {
+        const p = Schema.createElement("panel", survey);
+        page.addElement(p);
+        State.setCurrentPageName(page.name);
+        State.selectTarget({ kind: "element", name: p.name });
+        State.commitChange("Add Panel");
+      });
+    });
+
+    // Inner Container quick-add buttons (Panel & Dynamic Panel)
+    rootEl.querySelectorAll(".sjs-ed-add-inner").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const kind = btn.getAttribute("data-inner-kind");
+        const name = btn.getAttribute("data-inner-name");
+        const container = resolveContainerByDescriptor(survey, kind, name);
+        if (!container) return;
+        const q = Schema.createElement("text", survey);
+        container.addElement(q);
+        State.selectTarget({ kind: "element", name: q.name });
+        State.commitChange("Add Question to " + name);
+      });
+    });
+
+    // Dropzones (empty & populated)
+    rootEl.querySelectorAll(".sjs-ed-dropzone").forEach(function (dz) {
+      const dzKind = dz.getAttribute("data-dz-kind");
+      const dzName = dz.getAttribute("data-dz-name");
+      dz.addEventListener("dragover", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        dz.classList.add("drag-over");
+      });
+      dz.addEventListener("dragleave", function (ev) {
+        if (!dz.contains(ev.relatedTarget)) dz.classList.remove("drag-over");
+      });
+      dz.addEventListener("drop", function (ev) {
+        dz.classList.remove("drag-over");
+        handleDropOnContainer(ev, dzKind, dzName, undefined);
+      });
+    });
+
+    // Element Cards
+    rootEl.querySelectorAll(".sjs-ed-el-card").forEach(function (card) {
+      const elName = card.getAttribute("data-el-name");
+      const el = Schema.findElementByName(survey, elName);
+      if (!el) return;
+      const parentKind = card.getAttribute("data-parent-kind");
+      const parentName = card.getAttribute("data-parent-name");
+      const elIndex = Number(card.getAttribute("data-el-index"));
+
+      card.addEventListener("click", function (ev) {
+        if (ev.target.closest(".sjs-ed-el-card") !== card) return;
+        if (ev.target.closest("input,textarea,button,select,label,.sjs-ed-mcol-select,.sjs-ed-mt-config")) return;
+        State.selectTarget({ kind: "element", name: el.name });
+      });
+      card.addEventListener("focusin", function (ev) {
+        if (ev.target.closest(".sjs-ed-el-card") !== card) return;
+        updateSelectionClassesInPlace({ kind: "element", name: el.name });
+        State.selectTarget({ kind: "element", name: el.name }, { fromDesignerFocus: true });
+      });
+
+      card.addEventListener("dragstart", function (ev) {
+        if (ev.target.closest(".sjs-ed-el-card") !== card) return;
+        if (ev.target.closest("input,select,textarea,button")) {
+          ev.preventDefault();
+          return;
+        }
+        ev.stopPropagation();
+        dragElementName = el.name;
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = "move";
+          try {
+            ev.dataTransfer.setData("text/plain", "move:" + el.name);
+          } catch (e) {}
+        }
+        card.classList.add("dragging");
+      });
+      card.addEventListener("dragend", function () {
+        dragElementName = null;
+        card.classList.remove("dragging");
+        rootEl.querySelectorAll(".drop-before,.drop-after,.drag-over").forEach(function (n) {
+          n.classList.remove("drop-before", "drop-after", "drag-over");
+        });
+      });
+      card.addEventListener("dragover", function (ev) {
+        if (ev.target.closest(".sjs-ed-dropzone") && ev.target.closest(".sjs-ed-dropzone").getAttribute("data-dz-name") === el.name) {
+          return; // Inside nested panel dropzone
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        const rect = card.getBoundingClientRect();
+        const isTop = ev.clientY - rect.top < rect.height / 2;
+        card.classList.toggle("drop-before", isTop);
+        card.classList.toggle("drop-after", !isTop);
+      });
+      card.addEventListener("dragleave", function () {
+        card.classList.remove("drop-before", "drop-after");
+      });
+      card.addEventListener("drop", function (ev) {
+        if (ev.target.closest(".sjs-ed-dropzone") && ev.target.closest(".sjs-ed-dropzone").getAttribute("data-dz-name") === el.name) {
+          return;
+        }
+        const rect = card.getBoundingClientRect();
+        const isTop = ev.clientY - rect.top < rect.height / 2;
+        card.classList.remove("drop-before", "drop-after");
+        handleDropOnContainer(ev, parentKind, parentName, isTop ? elIndex : elIndex + 1);
+      });
+
+      // Direct child selectors only (avoid stealing events from nested panel elements!)
+      const directTop = card.firstElementChild;
+      const nameIn = directTop.querySelector(".sjs-ed-el-name-input");
+      nameIn.addEventListener("change", function () {
+        const nextName = nameIn.value.trim();
+        if (!nextName || nextName === el.name) {
+          nameIn.value = el.name;
+          return;
+        }
+        const used = Schema.collectAllNames(survey);
+        if (used.has(nextName)) {
+          nameIn.value = el.name;
+          nameIn.classList.add("invalid");
+          setTimeout(function () { nameIn.classList.remove("invalid"); }, 1200);
+          return;
+        }
+        el.name = nextName;
+        State.selectTarget({ kind: "element", name: nextName });
+        State.commitChange("Rename Element to " + nextName);
+      });
+
+      const convertSel = directTop.querySelector(".sjs-ed-convert-sel");
+      if (convertSel) {
+        convertSel.addEventListener("change", function () {
+          const converted = Schema.convertElementType(survey, el, convertSel.value);
+          if (converted) {
+            State.selectTarget({ kind: "element", name: converted.name });
+            State.commitChange("Convert to " + Schema.getTypeLabel(convertSel.value));
+          }
+        });
+      }
+
+      const reqBtn = directTop.querySelector(".sjs-ed-req-btn");
+      if (reqBtn) {
+        reqBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          el.isRequired = !el.isRequired;
+          State.commitChange("Toggle Required");
+        });
+      }
+
+      directTop.querySelector(".sjs-ed-logic-btn").addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        Modals.openExpressionBuilder({
+          title: "Visibility Condition (visibleIf) for " + el.name,
+          value: el.visibleIf || "",
+          onApply: function (expr) {
+            el.visibleIf = expr;
+            State.commitChange("Update visibleIf");
+          }
+        });
+      });
+
+      directTop.querySelector(".sjs-ed-move-up").addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const pInfo = Schema.getParentContainer(survey, el);
+        if (pInfo && pInfo.index > 0) {
+          pInfo.container.removeElement(el);
+          pInfo.container.addElement(el, pInfo.index - 1);
+          State.commitChange("Move Element Up");
+        }
+      });
+
+      directTop.querySelector(".sjs-ed-move-down").addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const pInfo = Schema.getParentContainer(survey, el);
+        if (pInfo && pInfo.index < pInfo.container.elements.length - 1) {
+          pInfo.container.removeElement(el);
+          pInfo.container.addElement(el, pInfo.index + 1);
+          State.commitChange("Move Element Down");
+        }
+      });
+
+      directTop.querySelector(".sjs-ed-dup-btn").addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const pInfo = Schema.getParentContainer(survey, el);
+        if (!pInfo) return;
+        const json = el.toJSON();
+        const type = el.getType();
+        delete json.type;
+        const newName = Schema.generateUniqueName(survey, type === "panel" ? "panel" : "question");
+        const clone = Schema.createElement(type, survey, newName);
+        new Survey.JsonObject().toObject(json, clone);
+        clone.name = newName;
+        pInfo.container.addElement(clone, pInfo.index + 1);
+        State.selectTarget({ kind: "element", name: clone.name });
+        State.commitChange("Duplicate " + el.name);
+      });
+
+      directTop.querySelector(".sjs-ed-del-btn").addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        const pInfo = Schema.getParentContainer(survey, el);
+        if (!pInfo) return;
+        pInfo.container.removeElement(el);
+        const pg = Schema.getPageForElement(survey, pInfo.owner) || State.getCurrentPage();
+        State.selectTarget(pg ? { kind: "page", name: pg.name } : { kind: "survey" });
+        State.commitChange("Delete " + el.name);
+      });
+
+      const titleWrap = card.querySelector(":scope > .sjs-ed-el-titles");
+      if (titleWrap) {
+        const tIn = titleWrap.querySelector(".sjs-ed-el-title-input");
+        const dIn = titleWrap.querySelector(".sjs-ed-el-desc-input");
+        tIn.addEventListener("input", function () {
+          setLocText(el, "title", tIn.value);
+          State.scheduleDebouncedCommit("Edit Title");
+        });
+        tIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+        dIn.addEventListener("input", function () {
+          setLocText(el, "description", dIn.value);
+          State.scheduleDebouncedCommit("Edit Description");
+        });
+        dIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      }
+
+      // Bind inline body editors only on non-container question cards
+      const bodyEl = card.querySelector(":scope > .sjs-ed-q-body");
+      if (bodyEl) bindQuestionBodyEvents(bodyEl, el);
+    });
+  }
+
+  function bindQuestionBodyEvents(bodyEl, el) {
+    // Choices
+    bodyEl.querySelectorAll("[data-choice-idx]").forEach(function (row) {
+      const idx = Number(row.getAttribute("data-choice-idx"));
+      const item = el.choices[idx];
+      if (!item) return;
+
+      const txtIn = row.querySelector(".sjs-ed-choice-text");
+      const valIn = row.querySelector(".sjs-ed-choice-val");
+      const imgIn = row.querySelector(".sjs-ed-choice-img");
+      const delBtn = row.querySelector(".sjs-ed-choice-del");
+
+      if (txtIn) {
+        txtIn.addEventListener("input", function () {
+          const prevTxt = getLocText(item, "text") || String(item.value);
+          setLocText(item, "text", txtIn.value);
+          if (String(item.value) === prevTxt && valIn) {
+            item.value = txtIn.value;
+            valIn.value = txtIn.value;
+          }
+          State.scheduleDebouncedCommit("Edit Choice");
+        });
+        txtIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      }
+      if (valIn) {
+        valIn.addEventListener("input", function () {
+          item.value = valIn.value;
+          State.scheduleDebouncedCommit("Edit Choice Value");
+        });
+        valIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      }
+      if (imgIn) {
+        imgIn.addEventListener("change", function () {
+          item.imageLink = imgIn.value.trim();
+          State.commitChange("Update Choice Image");
+        });
+      }
+      if (delBtn) {
+        delBtn.addEventListener("click", function () {
+          el.choices.splice(idx, 1);
+          State.commitChange("Remove Choice");
+        });
+      }
+    });
+
+    const addChoiceBtn = bodyEl.querySelector(".sjs-ed-add-choice");
+    if (addChoiceBtn) {
+      addChoiceBtn.addEventListener("click", function () {
+        const nextNum = (el.choices ? el.choices.length : 0) + 1;
+        const val = "item" + nextNum;
+        if (el.getType() === "imagepicker") {
+          el.choices.push(
+            Schema.createItemValue("imageitemvalue", {
+              value: val,
+              text: "Option " + nextNum,
+              imageLink: Schema.makePlaceholderImageDataUri("Option " + nextNum, "#6366f1")
+            })
+          );
+        } else {
+          el.choices.push(new Survey.ItemValue(val));
+        }
+        State.commitChange("Add Choice");
+      });
+    }
+
+    const fastBtn = bodyEl.querySelector(".sjs-ed-fast-choices");
+    if (fastBtn) {
+      fastBtn.addEventListener("click", function () {
+        Modals.openFastEntryModal(el.choices || [], function (parsed) {
+          el.choices = parsed;
+          State.commitChange("Bulk Edit Choices");
+        });
+      });
+    }
+
+    bodyEl.querySelectorAll(".sjs-ed-quick-prop").forEach(function (chk) {
+      chk.addEventListener("change", function () {
+        el[chk.getAttribute("data-qprop")] = chk.checked;
+        State.commitChange("Update Option");
+      });
+    });
+
+    // Matrix inline
+    bodyEl.querySelectorAll("[data-mcol-idx]").forEach(function (th) {
+      const idx = Number(th.getAttribute("data-mcol-idx"));
+      const col = el.columns[idx];
+      if (!col) return;
+      const inp = th.querySelector(".sjs-ed-mcol-text");
+      inp.addEventListener("input", function () {
+        setLocText(col, "text", inp.value);
+        State.scheduleDebouncedCommit("Edit Matrix Column");
+      });
+      inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      th.querySelector(".sjs-ed-mcol-del").addEventListener("click", function () {
+        el.columns.splice(idx, 1);
+        State.commitChange("Remove Matrix Column");
+      });
+    });
+
+    bodyEl.querySelectorAll(".sjs-ed-mcol-select").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        State.selectTarget({
+          kind: "matrixcolumn",
+          ownerName: el.name,
+          colName: btn.getAttribute("data-col-name")
+        });
+      });
+    });
+
+    bodyEl.querySelectorAll(".sjs-ed-mdcol-del").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const cname = btn.getAttribute("data-col-name");
+        const idx = el.columns.findIndex(function (c) { return c.name === cname; });
+        if (idx !== -1) {
+          el.columns.splice(idx, 1);
+          State.commitChange("Remove Matrix Column");
+        }
+      });
+    });
+
+    bodyEl.querySelectorAll("[data-mrow-idx]").forEach(function (tr) {
+      const idx = Number(tr.getAttribute("data-mrow-idx"));
+      const row = el.rows[idx];
+      if (!row) return;
+      const inp = tr.querySelector(".sjs-ed-mrow-text");
+      inp.addEventListener("input", function () {
+        setLocText(row, "text", inp.value);
+        State.scheduleDebouncedCommit("Edit Matrix Row");
+      });
+      inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      tr.querySelector(".sjs-ed-mrow-del").addEventListener("click", function () {
+        el.rows.splice(idx, 1);
+        State.commitChange("Remove Matrix Row");
+      });
+    });
+
+    const addMCol = bodyEl.querySelector(".sjs-ed-add-mcol");
+    if (addMCol) {
+      addMCol.addEventListener("click", function () {
+        const n = (el.columns ? el.columns.length : 0) + 1;
+        if (el.getType() === "matrix") {
+          el.columns.push(new Survey.ItemValue("Column " + n));
+        } else {
+          el.addColumn("Column " + n);
+        }
+        State.commitChange("Add Matrix Column");
+      });
+    }
+
+    const addMRow = bodyEl.querySelector(".sjs-ed-add-mrow");
+    if (addMRow) {
+      addMRow.addEventListener("click", function () {
+        const n = (el.rows ? el.rows.length : 0) + 1;
+        el.rows.push(new Survey.ItemValue("Row " + n));
+        State.commitChange("Add Matrix Row");
+      });
+    }
+
+    // MultipleText inline
+    bodyEl.querySelectorAll("[data-mt-idx]").forEach(function (row) {
+      const idx = Number(row.getAttribute("data-mt-idx"));
+      const item = el.items[idx];
+      if (!item) return;
+      const inp = row.querySelector(".sjs-ed-mt-title");
+      inp.addEventListener("input", function () {
+        setLocText(item, "title", inp.value);
+        State.scheduleDebouncedCommit("Edit Text Item");
+      });
+      inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      row.querySelector(".sjs-ed-mt-config").addEventListener("click", function () {
+        State.selectTarget({ kind: "multipletextitem", ownerName: el.name, itemName: item.name });
+      });
+      row.querySelector(".sjs-ed-mt-del").addEventListener("click", function () {
+        el.items.splice(idx, 1);
+        State.commitChange("Remove Text Item");
+      });
+    });
+
+    const addMtBtn = bodyEl.querySelector(".sjs-ed-add-mt");
+    if (addMtBtn) {
+      addMtBtn.addEventListener("click", function () {
+        const n = (el.items ? el.items.length : 0) + 1;
+        el.addItem("text" + n, "Item " + n);
+        State.commitChange("Add Text Item");
+      });
+    }
+  }
+
+  function updateSelectionClassesInPlace(desc) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll(".sjs-ed-survey-card.selected, .sjs-ed-page-card.selected, .sjs-ed-el-card.selected").forEach(function (n) {
+      n.classList.remove("selected");
+    });
+    if (!desc || desc.kind === "survey") {
+      const sc = rootEl.querySelector("[data-select-survey]");
+      if (sc) sc.classList.add("selected");
+    } else if (desc.kind === "page") {
+      const pc = rootEl.querySelector('.sjs-ed-page-card[data-page-card="' + CSS.escape(desc.name) + '"]');
+      if (pc) pc.classList.add("selected");
+    } else if (desc.kind === "element" || desc.kind === "matrixcolumn" || desc.kind === "multipletextitem") {
+      const nm = desc.kind === "element" ? desc.name : desc.ownerName;
+      const ec = rootEl.querySelector('.sjs-ed-el-card[data-el-name="' + CSS.escape(nm) + '"]');
+      if (ec) ec.classList.add("selected");
+    }
+  }
+
+  function mount(el) {
+    rootEl = el;
+    State.on("survey:changed", function (info) {
+      if (info && info.source === "typing") return;
+      if (info && info.source === "debounced" && rootEl && rootEl.contains(document.activeElement)) return;
+      render();
+    });
+    State.on("survey:reloaded", render);
+    State.on("selection:changed", function (info) {
+      if (info && info.fromDesignerFocus) {
+        updateSelectionClassesInPlace(info.descriptor);
+        return;
+      }
+      render();
+    });
+    State.on("page:changed", render);
+    render();
+  }
+
+  SurveyEditor.Designer = {
+    mount: mount,
+    render: render
+  };
+})(window);
