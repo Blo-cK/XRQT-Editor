@@ -128,6 +128,52 @@
     "filter"
   ];
 
+  // Central XRToolkit support configuration — add new implemented types/tabs here.
+  const XRTOOLKIT_CONFIG = {
+    supportedElementTypes: ["rating", "matrix", "panel"],
+    supportedConvertibleTypes: ["rating", "matrix"],
+    defaultQuestionType: "rating",
+    supportedTabs: ["designer", "preview", "logic", "json", "translation"]
+  };
+
+  function isElementSupportedInMode(type, editorMode) {
+    if (editorMode !== "xrtoolkit") return true;
+    return XRTOOLKIT_CONFIG.supportedElementTypes.indexOf(type) !== -1;
+  }
+
+  function isTabSupportedInMode(tab, editorMode) {
+    if (editorMode !== "xrtoolkit") return true;
+    return XRTOOLKIT_CONFIG.supportedTabs.indexOf(tab) !== -1;
+  }
+
+  function getConvertibleTypesForMode(currentType, editorMode) {
+    if (editorMode !== "xrtoolkit") return CONVERTIBLE_TYPES.slice();
+    const list = XRTOOLKIT_CONFIG.supportedConvertibleTypes.slice();
+    if (currentType && list.indexOf(currentType) === -1) {
+      list.unshift(currentType);
+    }
+    return list;
+  }
+
+  function findUnsupportedXrElements(survey) {
+    const unsupported = [];
+    if (!survey) return unsupported;
+    (survey.pages || []).forEach(function (page) {
+      walkElements(page.elements || [], function (el) {
+        const type = el.getType ? el.getType() : "text";
+        if (!isElementSupportedInMode(type, "xrtoolkit")) {
+          unsupported.push({
+            name: el.name,
+            title: el.title || el.name,
+            type: type,
+            pageName: page.name
+          });
+        }
+      });
+    });
+    return unsupported;
+  }
+
   const LEGACY_ALIAS_PROPS = new Set([
     "hasOther",
     "hasNone",
@@ -902,7 +948,12 @@
     TOOLBOX_CATALOG: TOOLBOX_CATALOG,
     TYPE_META: TYPE_META,
     CONVERTIBLE_TYPES: CONVERTIBLE_TYPES,
+    XRTOOLKIT_CONFIG: XRTOOLKIT_CONFIG,
     CATEGORY_ORDER: CATEGORY_ORDER,
+    isElementSupportedInMode: isElementSupportedInMode,
+    isTabSupportedInMode: isTabSupportedInMode,
+    getConvertibleTypesForMode: getConvertibleTypesForMode,
+    findUnsupportedXrElements: findUnsupportedXrElements,
     getTypeLabel: function (type) {
       return (TYPE_META[type] && TYPE_META[type].label) || type;
     },

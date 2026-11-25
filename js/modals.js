@@ -468,11 +468,13 @@
 
   function openNewSurveyModal() {
     const State = SurveyEditor.State;
+    const editorMode = State.getEditorMode ? State.getEditorMode() : "all";
     const templates = State.TEMPLATES;
     const wrap = document.createElement("div");
     wrap.className = "sjs-ed-template-grid";
     Object.keys(templates).forEach(function (key) {
       const tpl = templates[key];
+      if (editorMode === "xrtoolkit" && !tpl.xrCompatible) return;
       const card = document.createElement("button");
       card.type = "button";
       card.className = "sjs-ed-template-card";
@@ -487,10 +489,53 @@
     });
 
     openModal({
-      title: "Create New Survey",
+      title: editorMode === "xrtoolkit" ? "Create New Survey (XRToolkit Support)" : "Create New Survey",
       sizeClass: "sjs-ed-modal-md",
       bodyEl: wrap,
       buttons: [{ label: "Cancel", cls: "sjs-ed-btn-secondary" }]
+    });
+  }
+
+  function openXrExportWarningModal(unsupportedList, onConfirmExport) {
+    const wrap = document.createElement("div");
+    let listHtml = '<ul class="sjs-ed-xr-warn-list">';
+    unsupportedList.forEach(function (item) {
+      listHtml +=
+        "<li><code>" +
+        Schema.escapeHtml(item.name) +
+        "</code> — <strong>" +
+        Schema.escapeHtml(Schema.getTypeLabel(item.type)) +
+        "</strong> (<code>" +
+        Schema.escapeHtml(item.type) +
+        "</code> on " +
+        Schema.escapeHtml(item.pageName) +
+        ")</li>";
+    });
+    listHtml += "</ul>";
+
+    wrap.innerHTML =
+      '<div class="sjs-ed-xr-modal-note">' +
+      Icons.ui("warning") +
+      "<span>This survey contains <strong>" +
+      unsupportedList.length +
+      "</strong> element(s) not implemented in <strong>XRToolkit Support</strong> mode (only <code>rating</code>, <code>matrix</code>, <code>panel</code>, and <code>page</code> are supported):</span></div>" +
+      listHtml +
+      '<p class="sjs-ed-help-text">Exporting keeps your JSON unchanged. You can export as-is or cancel to convert/remove unsupported questions first.</p>';
+
+    openModal({
+      title: "XRToolkit Compatibility Warning",
+      sizeClass: "sjs-ed-modal-md",
+      bodyEl: wrap,
+      buttons: [
+        { label: "Cancel", cls: "sjs-ed-btn-secondary" },
+        {
+          label: "Export Anyway",
+          cls: "sjs-ed-btn-primary",
+          onClick: function () {
+            if (onConfirmExport) onConfirmExport();
+          }
+        }
+      ]
     });
   }
 
@@ -500,6 +545,7 @@
     openExpressionBuilder: openExpressionBuilder,
     openFastEntryModal: openFastEntryModal,
     openNewSurveyModal: openNewSurveyModal,
+    openXrExportWarningModal: openXrExportWarningModal,
     buildExpressionFromClauses: buildExpressionFromClauses,
     tryParseSimpleClauses: tryParseSimpleClauses,
     EXPR_OPERATORS: EXPR_OPERATORS

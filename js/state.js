@@ -7,6 +7,7 @@
 
   const STORAGE_KEY_SURVEY = "sjs_offline_editor_survey_v1";
   const STORAGE_KEY_THEME = "sjs_offline_editor_theme_v1";
+  const STORAGE_KEY_MODE = "sjs_offline_editor_mode_v1";
   const MAX_HISTORY = 60;
 
   const DEFAULT_THEME = {
@@ -32,11 +33,100 @@
     blank: {
       name: "Blank Survey",
       description: "Clean single-page survey ready for your questions.",
+      xrCompatible: true,
       json: createBlankSurveyJSON()
+    },
+    xrToolkitSample: {
+      name: "XRToolkit Playtest Survey (Rating & Matrix)",
+      description: "Uses only XRToolkit-supported elements (Pages, Panels, Rating Scale, Single-Select Matrix, Logic & Translations).",
+      xrCompatible: true,
+      json: {
+        title: {
+          default: "XR Playtest Evaluation",
+          de: "XR-Playtest-Auswertung"
+        },
+        description: {
+          default: "Compatible with XRToolkit (Panels, Rating Scales, Single-Select Matrices).",
+          de: "Kompatibel mit XRToolkit (Panels, Bewertungsskalen, Matrizen)."
+        },
+        showProgressBar: true,
+        progressBarLocation: "top",
+        pages: [
+          {
+            name: "page1",
+            title: { default: "Presence & Comfort", de: "Präsenz & Komfort" },
+            elements: [
+              {
+                type: "panel",
+                name: "comfortPanel",
+                title: { default: "Comfort Assessment", de: "Komfortbewertung" },
+                elements: [
+                  {
+                    type: "rating",
+                    name: "comfortRating",
+                    title: { default: "How comfortable was the XR session?", de: "Wie angenehm war die XR-Sitzung?" },
+                    isRequired: true,
+                    rateMin: 1,
+                    rateMax: 5,
+                    minRateDescription: { default: "Uncomfortable", de: "Unangenehm" },
+                    maxRateDescription: { default: "Very Comfortable", de: "Sehr angenehm" }
+                  },
+                  {
+                    type: "rating",
+                    name: "immersionRating",
+                    title: { default: "How immersed did you feel?", de: "Wie stark war das Präsenzgefühl?" },
+                    rateType: "stars",
+                    rateMax: 5
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            name: "page2",
+            title: { default: "Interaction Ratings", de: "Interaktionsbewertung" },
+            elements: [
+              {
+                type: "matrix",
+                name: "systemMatrix",
+                title: { default: "Rate each XR interaction mechanic:", de: "Bewerte jede XR-Interaktion:" },
+                eachRowRequired: true,
+                columns: [
+                  { value: 1, text: "Poor" },
+                  { value: 2, text: "Fair" },
+                  { value: 3, text: "Good" },
+                  { value: 4, text: "Excellent" }
+                ],
+                rows: [
+                  { value: "grab", text: { default: "Object Grabbing", de: "Greifen von Objekten" } },
+                  { value: "locomotion", text: { default: "Locomotion", de: "Fortbewegung" } },
+                  { value: "ui", text: { default: "Spatial UI", de: "Räumliches UI" } }
+                ]
+              },
+              {
+                type: "rating",
+                name: "followUpScore",
+                title: { default: "Rate overall motion sickness (shown when comfort <= 3)", de: "Bewerte Motion-Sickness (bei Komfort <= 3)" },
+                visibleIf: "{comfortRating} <= 3",
+                rateMin: 1,
+                rateMax: 5
+              }
+            ]
+          }
+        ],
+        calculatedValues: [
+          {
+            name: "needsComfortReview",
+            expression: "{comfortRating} <= 2",
+            includeIntoResult: true
+          }
+        ]
+      }
     },
     unityFeedback: {
       name: "Unity Playtest Feedback Survey",
       description: "Multi-page game playtest survey showcasing conditional logic, ratings, sliders, matrices, and localization.",
+      xrCompatible: false,
       json: {
         title: {
           default: "Playtest Feedback Survey",
@@ -132,6 +222,7 @@
     showcase: {
       name: "All-In-One Schema Showcase",
       description: "Demonstrates dynamic panels, matrix dropdowns, input masks, ranking, and triggers.",
+      xrCompatible: false,
       json: {
         title: "Comprehensive SurveyJS Schema",
         pages: [
@@ -227,6 +318,7 @@
   let survey = null;
   let themeJson = deepClone(DEFAULT_THEME);
   let activeTab = "designer";
+  let editorMode = "all";
   let currentPageName = "page1";
   let selectedTarget = { kind: "survey" };
   let showAdvancedProps = false;
@@ -330,7 +422,9 @@
 
   function buildSurveyModel(json) {
     const safeJson = json && typeof json === "object" ? deepClone(json) : createBlankSurveyJSON();
-    const model = new Survey.Model(safeJson);
+    const model = new Survey.Model();
+    model.setDesignMode(true);
+    model.fromJSON(safeJson);
     if (!model.pages || model.pages.length === 0) {
       model.addNewPage("page1");
     }
@@ -447,10 +541,26 @@
   }
 
   function setActiveTab(tab) {
+    if (!Schema.isTabSupportedInMode(tab, editorMode)) {
+      tab = "designer";
+    }
     if (activeTab === tab) return;
     flushDebouncedCommit();
     activeTab = tab;
     emit("tab:changed", { tab: tab });
+  }
+
+  function setEditorMode(mode) {
+    const next = mode === "xrtoolkit" ? "xrtoolkit" : "all";
+    if (editorMode === next) return;
+    flushDebouncedCommit();
+    editorMode = next;
+    safeStorageSet(STORAGE_KEY_MODE, editorMode);
+    if (!Schema.isTabSupportedInMode(activeTab, editorMode)) {
+      activeTab = "designer";
+      emit("tab:changed", { tab: activeTab });
+    }
+    emit("mode:changed", { mode: editorMode });
   }
 
   function loadSurveyJSON(json, label, opts) {
@@ -530,6 +640,11 @@
         themeJson = deepClone(DEFAULT_THEME);
       }
     }
+    const savedMode = safeStorageGet(STORAGE_KEY_MODE);
+    editorMode = savedMode === "xrtoolkit" ? "xrtoolkit" : "all";
+    if (!Schema.isTabSupportedInMode(activeTab, editorMode)) {
+      activeTab = "designer";
+    }
     loadSurveyJSON(initialJson || createBlankSurveyJSON(), "Initial Load", { resetHistory: true });
   }
 
@@ -546,6 +661,8 @@
     setThemeJSON: setThemeJSON,
     getActiveTab: function () { return activeTab; },
     setActiveTab: setActiveTab,
+    getEditorMode: function () { return editorMode; },
+    setEditorMode: setEditorMode,
     getCurrentPage: getCurrentPage,
     getCurrentPageName: function () { return currentPageName; },
     setCurrentPageName: setCurrentPageName,

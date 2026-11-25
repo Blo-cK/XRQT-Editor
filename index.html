@@ -231,8 +231,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 10px;
   height: 52px;
   background: var(--ed-surface);
   border-bottom: 1px solid var(--ed-border);
@@ -243,9 +243,9 @@ html, body {
 .sjs-ed-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ed-text);
   white-space: nowrap;
 }
@@ -263,12 +263,125 @@ html, body {
   font-size: 13px;
 }
 
+/* Prominent Top-Bar Mode Toggle (All vs XRToolkit Support) */
+.sjs-ed-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 9px;
+  background: var(--ed-surface-alt);
+  border: 1.5px solid var(--ed-border-strong);
+  flex-shrink: 0;
+}
+
+.sjs-ed-mode-btn {
+  height: 30px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ed-text-muted);
+  font-family: var(--ed-font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s, box-shadow 0.14s;
+}
+
+.sjs-ed-mode-btn:hover:not(.active) {
+  color: var(--ed-text);
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.sjs-ed-mode-btn[data-editor-mode="all"].active {
+  background: var(--ed-text);
+  color: #ffffff;
+  box-shadow: var(--ed-shadow-sm);
+}
+
+.sjs-ed-mode-btn[data-editor-mode="xrtoolkit"].active {
+  background: #4f46e5;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.32);
+}
+
+.sjs-ed-tb-mode-pill {
+  margin: 8px 10px 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(79, 70, 229, 0.1);
+  border: 1px solid rgba(79, 70, 229, 0.28);
+  color: #4338ca;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sjs-ed-xr-banner {
+  max-width: 860px;
+  margin: 0 auto 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.sjs-ed-xr-banner-text {
+  flex: 1;
+}
+
+.sjs-ed-el-card.xr-unsupported {
+  border-color: #f59e0b;
+  border-left: 4px solid #f59e0b;
+}
+
+.sjs-ed-badge.xr-warn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.sjs-ed-tree-warn {
+  color: #d97706;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sjs-ed-xr-modal-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+}
+
+.sjs-ed-xr-warn-list {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
 .sjs-ed-tabs {
   display: flex;
   align-items: stretch;
-  gap: 2px;
+  gap: 1px;
   height: 100%;
   overflow-x: auto;
+  min-width: 0;
 }
 
 .sjs-ed-tab-btn {
@@ -276,9 +389,9 @@ html, body {
   background: transparent;
   color: var(--ed-text-muted);
   font-family: var(--ed-font);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  padding: 0 14px;
+  padding: 0 10px;
   cursor: pointer;
   border-bottom: 2px solid transparent;
   white-space: nowrap;
@@ -298,14 +411,14 @@ html, body {
 .sjs-ed-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .sjs-ed-save-badge {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ed-text-muted);
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 99px;
   background: var(--ed-surface-alt);
   border: 1px solid var(--ed-border);
@@ -361,8 +474,8 @@ html, body {
 }
 
 .sjs-ed-btn-sm {
-  padding: 4px 9px;
-  font-size: 12px;
+  padding: 4px 8px;
+  font-size: 11.5px;
 }
 
 .sjs-ed-btn-xs {
@@ -2234,6 +2347,11 @@ html, body {
         <span>SurveyJS Editor</span>
       </div>
 
+      <div class="sjs-ed-mode-switch" role="group" aria-label="Editor Feature Mode">
+        <button type="button" class="sjs-ed-mode-btn active" data-editor-mode="all">All</button>
+        <button type="button" class="sjs-ed-mode-btn" data-editor-mode="xrtoolkit">XRToolkit Support</button>
+      </div>
+
       <nav class="sjs-ed-tabs" role="tablist" aria-label="Editor Views">
         <button type="button" class="sjs-ed-tab-btn active" data-tab-target="designer" role="tab">Designer</button>
         <button type="button" class="sjs-ed-tab-btn" data-tab-target="preview" role="tab">Preview</button>
@@ -2248,9 +2366,9 @@ html, body {
         <button type="button" id="sjs-btn-undo" class="sjs-ed-icon-btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
         <button type="button" id="sjs-btn-redo" class="sjs-ed-icon-btn" title="Redo (Ctrl+Y)" disabled>Redo</button>
         <button type="button" id="sjs-btn-new" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm">New</button>
-        <button type="button" id="sjs-btn-open" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm">Open JSON</button>
-        <button type="button" id="sjs-btn-copy" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm">Copy JSON</button>
-        <button type="button" id="sjs-btn-export" class="sjs-ed-btn sjs-ed-btn-primary sjs-ed-btn-sm">Export Survey JSON</button>
+        <button type="button" id="sjs-btn-open" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm" title="Open Survey JSON">Open</button>
+        <button type="button" id="sjs-btn-copy" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm" title="Copy Survey JSON to Clipboard">Copy</button>
+        <button type="button" id="sjs-btn-export" class="sjs-ed-btn sjs-ed-btn-primary sjs-ed-btn-sm" title="Export Pure Survey JSON (Ctrl+S)">Export JSON</button>
         <button type="button" id="sjs-btn-project" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm" title="Project & Storage Options">Project</button>
       </div>
     </header>
@@ -2530,6 +2648,52 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     "signaturepad",
     "filter"
   ];
+
+  // Central XRToolkit support configuration — add new implemented types/tabs here.
+  const XRTOOLKIT_CONFIG = {
+    supportedElementTypes: ["rating", "matrix", "panel"],
+    supportedConvertibleTypes: ["rating", "matrix"],
+    defaultQuestionType: "rating",
+    supportedTabs: ["designer", "preview", "logic", "json", "translation"]
+  };
+
+  function isElementSupportedInMode(type, editorMode) {
+    if (editorMode !== "xrtoolkit") return true;
+    return XRTOOLKIT_CONFIG.supportedElementTypes.indexOf(type) !== -1;
+  }
+
+  function isTabSupportedInMode(tab, editorMode) {
+    if (editorMode !== "xrtoolkit") return true;
+    return XRTOOLKIT_CONFIG.supportedTabs.indexOf(tab) !== -1;
+  }
+
+  function getConvertibleTypesForMode(currentType, editorMode) {
+    if (editorMode !== "xrtoolkit") return CONVERTIBLE_TYPES.slice();
+    const list = XRTOOLKIT_CONFIG.supportedConvertibleTypes.slice();
+    if (currentType && list.indexOf(currentType) === -1) {
+      list.unshift(currentType);
+    }
+    return list;
+  }
+
+  function findUnsupportedXrElements(survey) {
+    const unsupported = [];
+    if (!survey) return unsupported;
+    (survey.pages || []).forEach(function (page) {
+      walkElements(page.elements || [], function (el) {
+        const type = el.getType ? el.getType() : "text";
+        if (!isElementSupportedInMode(type, "xrtoolkit")) {
+          unsupported.push({
+            name: el.name,
+            title: el.title || el.name,
+            type: type,
+            pageName: page.name
+          });
+        }
+      });
+    });
+    return unsupported;
+  }
 
   const LEGACY_ALIAS_PROPS = new Set([
     "hasOther",
@@ -3305,7 +3469,12 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     TOOLBOX_CATALOG: TOOLBOX_CATALOG,
     TYPE_META: TYPE_META,
     CONVERTIBLE_TYPES: CONVERTIBLE_TYPES,
+    XRTOOLKIT_CONFIG: XRTOOLKIT_CONFIG,
     CATEGORY_ORDER: CATEGORY_ORDER,
+    isElementSupportedInMode: isElementSupportedInMode,
+    isTabSupportedInMode: isTabSupportedInMode,
+    getConvertibleTypesForMode: getConvertibleTypesForMode,
+    findUnsupportedXrElements: findUnsupportedXrElements,
     getTypeLabel: function (type) {
       return (TYPE_META[type] && TYPE_META[type].label) || type;
     },
@@ -3342,6 +3511,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   const STORAGE_KEY_SURVEY = "sjs_offline_editor_survey_v1";
   const STORAGE_KEY_THEME = "sjs_offline_editor_theme_v1";
+  const STORAGE_KEY_MODE = "sjs_offline_editor_mode_v1";
   const MAX_HISTORY = 60;
 
   const DEFAULT_THEME = {
@@ -3367,11 +3537,100 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     blank: {
       name: "Blank Survey",
       description: "Clean single-page survey ready for your questions.",
+      xrCompatible: true,
       json: createBlankSurveyJSON()
+    },
+    xrToolkitSample: {
+      name: "XRToolkit Playtest Survey (Rating & Matrix)",
+      description: "Uses only XRToolkit-supported elements (Pages, Panels, Rating Scale, Single-Select Matrix, Logic & Translations).",
+      xrCompatible: true,
+      json: {
+        title: {
+          default: "XR Playtest Evaluation",
+          de: "XR-Playtest-Auswertung"
+        },
+        description: {
+          default: "Compatible with XRToolkit (Panels, Rating Scales, Single-Select Matrices).",
+          de: "Kompatibel mit XRToolkit (Panels, Bewertungsskalen, Matrizen)."
+        },
+        showProgressBar: true,
+        progressBarLocation: "top",
+        pages: [
+          {
+            name: "page1",
+            title: { default: "Presence & Comfort", de: "Präsenz & Komfort" },
+            elements: [
+              {
+                type: "panel",
+                name: "comfortPanel",
+                title: { default: "Comfort Assessment", de: "Komfortbewertung" },
+                elements: [
+                  {
+                    type: "rating",
+                    name: "comfortRating",
+                    title: { default: "How comfortable was the XR session?", de: "Wie angenehm war die XR-Sitzung?" },
+                    isRequired: true,
+                    rateMin: 1,
+                    rateMax: 5,
+                    minRateDescription: { default: "Uncomfortable", de: "Unangenehm" },
+                    maxRateDescription: { default: "Very Comfortable", de: "Sehr angenehm" }
+                  },
+                  {
+                    type: "rating",
+                    name: "immersionRating",
+                    title: { default: "How immersed did you feel?", de: "Wie stark war das Präsenzgefühl?" },
+                    rateType: "stars",
+                    rateMax: 5
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            name: "page2",
+            title: { default: "Interaction Ratings", de: "Interaktionsbewertung" },
+            elements: [
+              {
+                type: "matrix",
+                name: "systemMatrix",
+                title: { default: "Rate each XR interaction mechanic:", de: "Bewerte jede XR-Interaktion:" },
+                eachRowRequired: true,
+                columns: [
+                  { value: 1, text: "Poor" },
+                  { value: 2, text: "Fair" },
+                  { value: 3, text: "Good" },
+                  { value: 4, text: "Excellent" }
+                ],
+                rows: [
+                  { value: "grab", text: { default: "Object Grabbing", de: "Greifen von Objekten" } },
+                  { value: "locomotion", text: { default: "Locomotion", de: "Fortbewegung" } },
+                  { value: "ui", text: { default: "Spatial UI", de: "Räumliches UI" } }
+                ]
+              },
+              {
+                type: "rating",
+                name: "followUpScore",
+                title: { default: "Rate overall motion sickness (shown when comfort <= 3)", de: "Bewerte Motion-Sickness (bei Komfort <= 3)" },
+                visibleIf: "{comfortRating} <= 3",
+                rateMin: 1,
+                rateMax: 5
+              }
+            ]
+          }
+        ],
+        calculatedValues: [
+          {
+            name: "needsComfortReview",
+            expression: "{comfortRating} <= 2",
+            includeIntoResult: true
+          }
+        ]
+      }
     },
     unityFeedback: {
       name: "Unity Playtest Feedback Survey",
       description: "Multi-page game playtest survey showcasing conditional logic, ratings, sliders, matrices, and localization.",
+      xrCompatible: false,
       json: {
         title: {
           default: "Playtest Feedback Survey",
@@ -3467,6 +3726,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     showcase: {
       name: "All-In-One Schema Showcase",
       description: "Demonstrates dynamic panels, matrix dropdowns, input masks, ranking, and triggers.",
+      xrCompatible: false,
       json: {
         title: "Comprehensive SurveyJS Schema",
         pages: [
@@ -3562,6 +3822,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   let survey = null;
   let themeJson = deepClone(DEFAULT_THEME);
   let activeTab = "designer";
+  let editorMode = "all";
   let currentPageName = "page1";
   let selectedTarget = { kind: "survey" };
   let showAdvancedProps = false;
@@ -3665,7 +3926,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function buildSurveyModel(json) {
     const safeJson = json && typeof json === "object" ? deepClone(json) : createBlankSurveyJSON();
-    const model = new Survey.Model(safeJson);
+    const model = new Survey.Model();
+    model.setDesignMode(true);
+    model.fromJSON(safeJson);
     if (!model.pages || model.pages.length === 0) {
       model.addNewPage("page1");
     }
@@ -3782,10 +4045,26 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   }
 
   function setActiveTab(tab) {
+    if (!Schema.isTabSupportedInMode(tab, editorMode)) {
+      tab = "designer";
+    }
     if (activeTab === tab) return;
     flushDebouncedCommit();
     activeTab = tab;
     emit("tab:changed", { tab: tab });
+  }
+
+  function setEditorMode(mode) {
+    const next = mode === "xrtoolkit" ? "xrtoolkit" : "all";
+    if (editorMode === next) return;
+    flushDebouncedCommit();
+    editorMode = next;
+    safeStorageSet(STORAGE_KEY_MODE, editorMode);
+    if (!Schema.isTabSupportedInMode(activeTab, editorMode)) {
+      activeTab = "designer";
+      emit("tab:changed", { tab: activeTab });
+    }
+    emit("mode:changed", { mode: editorMode });
   }
 
   function loadSurveyJSON(json, label, opts) {
@@ -3865,6 +4144,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         themeJson = deepClone(DEFAULT_THEME);
       }
     }
+    const savedMode = safeStorageGet(STORAGE_KEY_MODE);
+    editorMode = savedMode === "xrtoolkit" ? "xrtoolkit" : "all";
+    if (!Schema.isTabSupportedInMode(activeTab, editorMode)) {
+      activeTab = "designer";
+    }
     loadSurveyJSON(initialJson || createBlankSurveyJSON(), "Initial Load", { resetHistory: true });
   }
 
@@ -3881,6 +4165,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     setThemeJSON: setThemeJSON,
     getActiveTab: function () { return activeTab; },
     setActiveTab: setActiveTab,
+    getEditorMode: function () { return editorMode; },
+    setEditorMode: setEditorMode,
     getCurrentPage: getCurrentPage,
     getCurrentPageName: function () { return currentPageName; },
     setCurrentPageName: setCurrentPageName,
@@ -4379,11 +4665,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function openNewSurveyModal() {
     const State = SurveyEditor.State;
+    const editorMode = State.getEditorMode ? State.getEditorMode() : "all";
     const templates = State.TEMPLATES;
     const wrap = document.createElement("div");
     wrap.className = "sjs-ed-template-grid";
     Object.keys(templates).forEach(function (key) {
       const tpl = templates[key];
+      if (editorMode === "xrtoolkit" && !tpl.xrCompatible) return;
       const card = document.createElement("button");
       card.type = "button";
       card.className = "sjs-ed-template-card";
@@ -4398,10 +4686,53 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     });
 
     openModal({
-      title: "Create New Survey",
+      title: editorMode === "xrtoolkit" ? "Create New Survey (XRToolkit Support)" : "Create New Survey",
       sizeClass: "sjs-ed-modal-md",
       bodyEl: wrap,
       buttons: [{ label: "Cancel", cls: "sjs-ed-btn-secondary" }]
+    });
+  }
+
+  function openXrExportWarningModal(unsupportedList, onConfirmExport) {
+    const wrap = document.createElement("div");
+    let listHtml = '<ul class="sjs-ed-xr-warn-list">';
+    unsupportedList.forEach(function (item) {
+      listHtml +=
+        "<li><code>" +
+        Schema.escapeHtml(item.name) +
+        "</code> — <strong>" +
+        Schema.escapeHtml(Schema.getTypeLabel(item.type)) +
+        "</strong> (<code>" +
+        Schema.escapeHtml(item.type) +
+        "</code> on " +
+        Schema.escapeHtml(item.pageName) +
+        ")</li>";
+    });
+    listHtml += "</ul>";
+
+    wrap.innerHTML =
+      '<div class="sjs-ed-xr-modal-note">' +
+      Icons.ui("warning") +
+      "<span>This survey contains <strong>" +
+      unsupportedList.length +
+      "</strong> element(s) not implemented in <strong>XRToolkit Support</strong> mode (only <code>rating</code>, <code>matrix</code>, <code>panel</code>, and <code>page</code> are supported):</span></div>" +
+      listHtml +
+      '<p class="sjs-ed-help-text">Exporting keeps your JSON unchanged. You can export as-is or cancel to convert/remove unsupported questions first.</p>';
+
+    openModal({
+      title: "XRToolkit Compatibility Warning",
+      sizeClass: "sjs-ed-modal-md",
+      bodyEl: wrap,
+      buttons: [
+        { label: "Cancel", cls: "sjs-ed-btn-secondary" },
+        {
+          label: "Export Anyway",
+          cls: "sjs-ed-btn-primary",
+          onClick: function () {
+            if (onConfirmExport) onConfirmExport();
+          }
+        }
+      ]
     });
   }
 
@@ -4411,6 +4742,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     openExpressionBuilder: openExpressionBuilder,
     openFastEntryModal: openFastEntryModal,
     openNewSurveyModal: openNewSurveyModal,
+    openXrExportWarningModal: openXrExportWarningModal,
     buildExpressionFromClauses: buildExpressionFromClauses,
     tryParseSimpleClauses: tryParseSimpleClauses,
     EXPR_OPERATORS: EXPR_OPERATORS
@@ -4513,15 +4845,18 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           "</span></div>";
 
         function renderChildNodes(elements, depth) {
+          const mode = State.getEditorMode();
           (elements || []).forEach(function (el) {
             const type = el.getType ? el.getType() : "text";
+            const isUnsupported = !Schema.isElementSupportedInMode(type, mode);
             const isSel =
               selectedDesc &&
               ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
                 ((selectedDesc.kind === "matrixcolumn" || selectedDesc.kind === "multipletextitem") && selectedDesc.ownerName === el.name));
             html +=
               '<div class="sjs-ed-tree-node ' +
-              (isSel ? "selected" : "") +
+              (isSel ? "selected " : "") +
+              (isUnsupported ? "xr-unsupported" : "") +
               '" style="padding-left:' +
               (14 + depth * 12) +
               'px" data-sel-kind="element" data-sel-name="' +
@@ -4530,7 +4865,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
               Icons.forType(type) +
               '<span class="sjs-ed-tree-label">' +
               Schema.escapeHtml(el.title || el.name) +
-              '</span><span class="sjs-ed-tree-key">' +
+              '</span>' +
+              (isUnsupported ? '<span class="sjs-ed-tree-warn" title="Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ')">⚠</span>' : "") +
+              '<span class="sjs-ed-tree-key">' +
               Schema.escapeHtml(el.name) +
               "</span></div>";
 
@@ -4552,12 +4889,17 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   function render() {
     if (!rootEl) return;
     const survey = State.getSurvey();
+    const editorMode = State.getEditorMode();
     const q = searchQuery.trim().toLowerCase();
 
     let html = '<div class="sjs-ed-toolbox-top">';
     html += '<div class="sjs-ed-sidebar-title">Toolbox</div>';
     html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-compact-toggle" title="Toggle Compact / Full Mode">' + (compactMode ? "Full" : "Compact") + "</button>";
     html += "</div>";
+
+    if (editorMode === "xrtoolkit") {
+      html += '<div class="sjs-ed-tb-mode-pill">XRToolkit Mode · Supported Types Only</div>';
+    }
 
     html += '<div class="sjs-ed-search-wrap">';
     html += Icons.ui("search");
@@ -4567,6 +4909,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     html += '<div class="sjs-ed-toolbox-list ' + (compactMode ? "compact" : "") + '">';
     Schema.TOOLBOX_CATALOG.forEach(function (group) {
       const matches = group.items.filter(function (it) {
+        if (!Schema.isElementSupportedInMode(it.type, editorMode)) return false;
         if (!q) return true;
         return (
           it.label.toLowerCase().indexOf(q) !== -1 ||
@@ -4693,6 +5036,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     State.on("survey:reloaded", render);
     State.on("selection:changed", render);
     State.on("page:changed", render);
+    State.on("mode:changed", render);
     render();
   }
 
@@ -5059,6 +5403,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function renderStatusBadges(el) {
     const badges = [];
+    const type = el.getType ? el.getType() : "text";
+    if (!Schema.isElementSupportedInMode(type, State.getEditorMode())) {
+      badges.push('<span class="sjs-ed-badge xr-warn">⚠ Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ")</span>");
+    }
     if (el.visible === false) badges.push('<span class="sjs-ed-badge warn">Hidden</span>');
     if (el.readOnly) badges.push('<span class="sjs-ed-badge">Read-Only</span>');
     if (el.visibleIf) badges.push('<span class="sjs-ed-badge logic">visibleIf</span>');
@@ -5071,6 +5419,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function renderElementCard(el, index, totalCount, containerKind, containerName) {
     const type = el.getType ? el.getType() : "text";
+    const editorMode = State.getEditorMode();
+    const isUnsupportedXr = !Schema.isElementSupportedInMode(type, editorMode);
     const selectedDesc = State.getSelectedDescriptor();
     const isSelected =
       selectedDesc &&
@@ -5083,6 +5433,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       '<div class="sjs-ed-el-card ' +
       (isSelected ? "selected " : "") +
       (isContainer ? "is-container " : "") +
+      (isUnsupportedXr ? "xr-unsupported " : "") +
       '" draggable="true" data-el-name="' +
       Schema.escapeHtml(el.name) +
       '" data-parent-kind="' +
@@ -5105,9 +5456,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
     html += '<div class="sjs-ed-adorners">';
     if (isConvertible) {
+      const convTypes = Schema.getConvertibleTypesForMode(type, editorMode);
       html += '<select class="sjs-ed-adorner-select sjs-ed-convert-sel" title="Convert question type">';
-      Schema.CONVERTIBLE_TYPES.forEach(function (t) {
-        html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t)) + "</option>";
+      convTypes.forEach(function (t) {
+        const suffix = editorMode === "xrtoolkit" && !Schema.isElementSupportedInMode(t, editorMode) ? " (unsupported)" : "";
+        html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t) + suffix) + "</option>";
       });
       html += "</select>";
     }
@@ -5171,17 +5524,26 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       '">';
     if (!elements || elements.length === 0) {
       if (containerKind === "page") {
+        const editorMode = State.getEditorMode();
+        const quickPairs =
+          editorMode === "xrtoolkit"
+            ? [
+                ["rating", "Rating Scale"],
+                ["matrix", "Single-Select Matrix"],
+                ["panel", "Panel"]
+              ]
+            : [
+                ["text", "Single-Line Input"],
+                ["radiogroup", "Radio Group"],
+                ["checkbox", "Checkboxes"],
+                ["dropdown", "Dropdown"],
+                ["rating", "Rating Scale"],
+                ["matrix", "Matrix"]
+              ];
         html += '<div class="sjs-ed-empty-dz sjs-ed-empty-welcome" data-dz-index="0">';
         html += '<div class="sjs-ed-empty-title">' + Schema.escapeHtml(emptyText || "This page is empty — drag from the Toolbox or add a question:") + "</div>";
         html += '<div class="sjs-ed-empty-quick">';
-        [
-          ["text", "Single-Line Input"],
-          ["radiogroup", "Radio Group"],
-          ["checkbox", "Checkboxes"],
-          ["dropdown", "Dropdown"],
-          ["rating", "Rating Scale"],
-          ["matrix", "Matrix"]
-        ].forEach(function (pair) {
+        quickPairs.forEach(function (pair) {
           html +=
             '<button type="button" class="sjs-ed-btn-xs sjs-ed-quick-add-el" data-qa-kind="' +
             Schema.escapeHtml(containerKind) +
@@ -5243,6 +5605,24 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
     html += '<div class="sjs-ed-canvas-scroll">';
 
+    const editorMode = State.getEditorMode();
+    if (editorMode === "xrtoolkit") {
+      const unsupported = Schema.findUnsupportedXrElements(survey);
+      if (unsupported.length > 0) {
+        html += '<div class="sjs-ed-xr-banner">';
+        html += Icons.ui("warning");
+        html +=
+          '<div class="sjs-ed-xr-banner-text"><strong>XRToolkit Support Mode:</strong> ' +
+          unsupported.length +
+          " existing element(s) are not implemented in XRToolkit (<code>" +
+          unsupported.slice(0, 4).map(function (u) { return Schema.escapeHtml(u.name + ": " + u.type); }).join(", ") +
+          (unsupported.length > 4 ? ", ..." : "") +
+          "</code>). Your JSON is untouched — convert them to Rating/Matrix or switch to All Features.</div>";
+        html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-xr-switch-all">Show All Features</button>';
+        html += "</div>";
+      }
+    }
+
     // Survey Header Card
     const surveySel = !selectedDesc || selectedDesc.kind === "survey";
     html += '<div class="sjs-ed-survey-card ' + (surveySel ? "selected" : "") + '" data-select-survey="1">';
@@ -5295,7 +5675,12 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += renderElementsDropzone(page.elements || [], "page", page.name, "Drag a question here or click any item in the Toolbox");
 
       html += '<div class="sjs-ed-page-footer">';
-      html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
+      if (editorMode === "xrtoolkit") {
+        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Rating Scale</button>";
+        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-matrix" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Matrix</button>";
+      } else {
+        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
+      }
       html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-panel" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Panel</button>";
       html += "</div>";
       html += "</div>";
@@ -5370,6 +5755,12 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     });
     surveyDescIn.addEventListener("blur", function () {
       State.flushDebouncedCommit();
+    });
+
+    rootEl.querySelectorAll(".sjs-ed-xr-switch-all").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        State.setEditorMode("all");
+      });
     });
 
     // Empty page quick-add buttons
@@ -5472,12 +5863,23 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         State.commitChange("Delete Page");
       });
       pgCard.querySelector(".sjs-ed-pg-add-q").addEventListener("click", function () {
-        const q = Schema.createElement("text", survey);
+        const defaultType = State.getEditorMode() === "xrtoolkit" ? Schema.XRTOOLKIT_CONFIG.defaultQuestionType : "text";
+        const q = Schema.createElement(defaultType, survey);
         page.addElement(q);
         State.setCurrentPageName(page.name);
         State.selectTarget({ kind: "element", name: q.name });
-        State.commitChange("Add Question");
+        State.commitChange("Add " + Schema.getTypeLabel(defaultType));
       });
+      const addMatBtn = pgCard.querySelector(".sjs-ed-pg-add-matrix");
+      if (addMatBtn) {
+        addMatBtn.addEventListener("click", function () {
+          const q = Schema.createElement("matrix", survey);
+          page.addElement(q);
+          State.setCurrentPageName(page.name);
+          State.selectTarget({ kind: "element", name: q.name });
+          State.commitChange("Add Single-Select Matrix");
+        });
+      }
       pgCard.querySelector(".sjs-ed-pg-add-panel").addEventListener("click", function () {
         const p = Schema.createElement("panel", survey);
         page.addElement(p);
@@ -5495,10 +5897,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         const name = btn.getAttribute("data-inner-name");
         const container = resolveContainerByDescriptor(survey, kind, name);
         if (!container) return;
-        const q = Schema.createElement("text", survey);
+        const defaultType = State.getEditorMode() === "xrtoolkit" ? Schema.XRTOOLKIT_CONFIG.defaultQuestionType : "text";
+        const q = Schema.createElement(defaultType, survey);
         container.addElement(q);
         State.selectTarget({ kind: "element", name: q.name });
-        State.commitChange("Add Question to " + name);
+        State.commitChange("Add " + Schema.getTypeLabel(defaultType) + " to " + name);
       });
     });
 
@@ -5930,6 +6333,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       render();
     });
     State.on("page:changed", render);
+    State.on("mode:changed", render);
     render();
   }
 
@@ -7940,11 +8344,25 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           " Schema/Expression Warning(s):</strong> " +
           Schema.escapeHtml(msgs.slice(0, 3).join(" | "));
       } else {
-        statusBox.className = "sjs-ed-json-status ok";
-        statusBox.innerHTML =
-          Icons.ui("check") +
-          " Valid SurveyJS JSON schema" +
-          (dirty ? " (unsaved edits — click Apply Changes)" : " (synced with Designer)");
+        const xrUnsupported =
+          State.getEditorMode() === "xrtoolkit" && check.parsed
+            ? Schema.findUnsupportedXrElements(new Survey.Model(check.parsed))
+            : [];
+        if (xrUnsupported.length > 0) {
+          statusBox.className = "sjs-ed-json-status warn";
+          statusBox.innerHTML =
+            Icons.ui("warning") +
+            " <strong>Valid SurveyJS JSON, but " +
+            xrUnsupported.length +
+            " element(s) are unsupported in XRToolkit Support:</strong> " +
+            Schema.escapeHtml(xrUnsupported.slice(0, 4).map(function (u) { return u.name + " (" + u.type + ")"; }).join(", "));
+        } else {
+          statusBox.className = "sjs-ed-json-status ok";
+          statusBox.innerHTML =
+            Icons.ui("check") +
+            " Valid SurveyJS JSON schema" +
+            (dirty ? " (unsaved edits — click Apply Changes)" : " (synced with Designer)");
+        }
       }
     }
 
@@ -8059,7 +8477,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     rootEl.querySelector(".sjs-ed-json-export").addEventListener("click", function () {
       const check = validateRawJson(ta.value);
       const out = check.parsed ? JSON.stringify(check.parsed, null, 2) : ta.value;
-      State.downloadTextFile("survey.json", out, "application/json;charset=utf-8");
+      if (SurveyEditor.App && typeof SurveyEditor.App.requestSurveyExport === "function") {
+        SurveyEditor.App.requestSurveyExport(out, "survey.json", check.parsed);
+      } else {
+        State.downloadTextFile("survey.json", out, "application/json;charset=utf-8");
+      }
     });
 
     updateGutterAndStatus();
@@ -8087,6 +8509,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     });
     State.on("survey:reloaded", function () {
       if (State.getActiveTab() === "json") render(true);
+    });
+    State.on("mode:changed", function () {
+      if (State.getActiveTab() === "json") updateGutterAndStatus();
     });
   }
 
@@ -8834,6 +9259,20 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     });
   }
 
+  function updateModeUI(mode) {
+    document.querySelectorAll(".sjs-ed-mode-btn[data-editor-mode]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-editor-mode") === mode);
+    });
+    const themeTabBtn = document.querySelector('[data-tab-target="theme"]');
+    if (themeTabBtn) {
+      themeTabBtn.style.display = Schema.isTabSupportedInMode("theme", mode) ? "" : "none";
+    }
+    const appRoot = document.getElementById("sjs-editor-app");
+    if (appRoot) {
+      appRoot.setAttribute("data-editor-mode", mode);
+    }
+  }
+
   function openProjectModal() {
     const wrap = document.createElement("div");
     wrap.innerHTML =
@@ -8882,14 +9321,33 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     });
   }
 
-  function exportSurveyJsonFile() {
+  function requestSurveyExport(customJsonText, customFilename, parsedOverride) {
     State.flushDebouncedCommit();
-    const json = State.getSurveyJSON();
+    const json = parsedOverride || State.getSurveyJSON();
+    const text = customJsonText !== undefined ? customJsonText : JSON.stringify(json, null, 2);
     const titleSlug = String(json.title && typeof json.title === "string" ? json.title : "survey")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "survey";
-    State.downloadTextFile(titleSlug + ".json", JSON.stringify(json, null, 2), "application/json;charset=utf-8");
+    const filename = customFilename || (titleSlug + ".json");
+
+    function doDownload() {
+      State.downloadTextFile(filename, text, "application/json;charset=utf-8");
+    }
+
+    if (State.getEditorMode() === "xrtoolkit") {
+      const checkModel = parsedOverride ? new global.Survey.Model(parsedOverride) : State.getSurvey();
+      const unsupported = Schema.findUnsupportedXrElements(checkModel);
+      if (unsupported.length > 0) {
+        Modals.openXrExportWarningModal(unsupported, doDownload);
+        return;
+      }
+    }
+    doDownload();
+  }
+
+  function exportSurveyJsonFile() {
+    requestSurveyExport();
   }
 
   function init() {
@@ -8898,9 +9356,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     // Inject icons into top toolbar buttons
     document.getElementById("sjs-btn-undo").innerHTML = Icons.ui("undo");
     document.getElementById("sjs-btn-redo").innerHTML = Icons.ui("redo");
-    document.getElementById("sjs-btn-open").innerHTML = Icons.ui("upload") + " Open JSON";
-    document.getElementById("sjs-btn-export").innerHTML = Icons.ui("download") + " Export Survey JSON";
-    document.getElementById("sjs-btn-copy").innerHTML = Icons.ui("copy") + " Copy JSON";
+    document.getElementById("sjs-btn-open").innerHTML = Icons.ui("upload") + " Open";
+    document.getElementById("sjs-btn-export").innerHTML = Icons.ui("download") + " Export JSON";
+    document.getElementById("sjs-btn-copy").innerHTML = Icons.ui("copy") + " Copy";
 
     // Mount modules
     SurveyEditor.Toolbox.mount(document.getElementById("sjs-toolbox-panel"));
@@ -8919,8 +9377,18 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       });
     });
 
+    // Mode switching (All vs XRToolkit Support)
+    document.querySelectorAll(".sjs-ed-mode-btn[data-editor-mode]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        State.setEditorMode(btn.getAttribute("data-editor-mode"));
+      });
+    });
+
     State.on("tab:changed", function (info) {
       updateTabPanels(info.tab);
+    });
+    State.on("mode:changed", function (info) {
+      updateModeUI(info.mode);
     });
     State.on("history:changed", updateHeaderButtons);
     State.on("storage:saved", updateHeaderButtons);
@@ -8991,9 +9459,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       }
     });
 
+    updateModeUI(State.getEditorMode());
     updateTabPanels(State.getActiveTab());
     updateHeaderButtons();
   }
+
+  SurveyEditor.App = {
+    requestSurveyExport: requestSurveyExport
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

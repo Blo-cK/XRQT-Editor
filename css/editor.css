@@ -71,8 +71,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 10px;
   height: 52px;
   background: var(--ed-surface);
   border-bottom: 1px solid var(--ed-border);
@@ -83,9 +83,9 @@ html, body {
 .sjs-ed-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ed-text);
   white-space: nowrap;
 }
@@ -103,12 +103,125 @@ html, body {
   font-size: 13px;
 }
 
+/* Prominent Top-Bar Mode Toggle (All vs XRToolkit Support) */
+.sjs-ed-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 9px;
+  background: var(--ed-surface-alt);
+  border: 1.5px solid var(--ed-border-strong);
+  flex-shrink: 0;
+}
+
+.sjs-ed-mode-btn {
+  height: 30px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ed-text-muted);
+  font-family: var(--ed-font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s, box-shadow 0.14s;
+}
+
+.sjs-ed-mode-btn:hover:not(.active) {
+  color: var(--ed-text);
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.sjs-ed-mode-btn[data-editor-mode="all"].active {
+  background: var(--ed-text);
+  color: #ffffff;
+  box-shadow: var(--ed-shadow-sm);
+}
+
+.sjs-ed-mode-btn[data-editor-mode="xrtoolkit"].active {
+  background: #4f46e5;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.32);
+}
+
+.sjs-ed-tb-mode-pill {
+  margin: 8px 10px 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(79, 70, 229, 0.1);
+  border: 1px solid rgba(79, 70, 229, 0.28);
+  color: #4338ca;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sjs-ed-xr-banner {
+  max-width: 860px;
+  margin: 0 auto 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.sjs-ed-xr-banner-text {
+  flex: 1;
+}
+
+.sjs-ed-el-card.xr-unsupported {
+  border-color: #f59e0b;
+  border-left: 4px solid #f59e0b;
+}
+
+.sjs-ed-badge.xr-warn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.sjs-ed-tree-warn {
+  color: #d97706;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sjs-ed-xr-modal-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+}
+
+.sjs-ed-xr-warn-list {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
 .sjs-ed-tabs {
   display: flex;
   align-items: stretch;
-  gap: 2px;
+  gap: 1px;
   height: 100%;
   overflow-x: auto;
+  min-width: 0;
 }
 
 .sjs-ed-tab-btn {
@@ -116,9 +229,9 @@ html, body {
   background: transparent;
   color: var(--ed-text-muted);
   font-family: var(--ed-font);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  padding: 0 14px;
+  padding: 0 10px;
   cursor: pointer;
   border-bottom: 2px solid transparent;
   white-space: nowrap;
@@ -138,14 +251,14 @@ html, body {
 .sjs-ed-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .sjs-ed-save-badge {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ed-text-muted);
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 99px;
   background: var(--ed-surface-alt);
   border: 1px solid var(--ed-border);
@@ -201,8 +314,8 @@ html, body {
 }
 
 .sjs-ed-btn-sm {
-  padding: 4px 9px;
-  font-size: 12px;
+  padding: 4px 8px;
+  font-size: 11.5px;
 }
 
 .sjs-ed-btn-xs {

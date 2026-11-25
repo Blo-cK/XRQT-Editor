@@ -350,6 +350,10 @@
 
   function renderStatusBadges(el) {
     const badges = [];
+    const type = el.getType ? el.getType() : "text";
+    if (!Schema.isElementSupportedInMode(type, State.getEditorMode())) {
+      badges.push('<span class="sjs-ed-badge xr-warn">⚠ Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ")</span>");
+    }
     if (el.visible === false) badges.push('<span class="sjs-ed-badge warn">Hidden</span>');
     if (el.readOnly) badges.push('<span class="sjs-ed-badge">Read-Only</span>');
     if (el.visibleIf) badges.push('<span class="sjs-ed-badge logic">visibleIf</span>');
@@ -362,6 +366,8 @@
 
   function renderElementCard(el, index, totalCount, containerKind, containerName) {
     const type = el.getType ? el.getType() : "text";
+    const editorMode = State.getEditorMode();
+    const isUnsupportedXr = !Schema.isElementSupportedInMode(type, editorMode);
     const selectedDesc = State.getSelectedDescriptor();
     const isSelected =
       selectedDesc &&
@@ -374,6 +380,7 @@
       '<div class="sjs-ed-el-card ' +
       (isSelected ? "selected " : "") +
       (isContainer ? "is-container " : "") +
+      (isUnsupportedXr ? "xr-unsupported " : "") +
       '" draggable="true" data-el-name="' +
       Schema.escapeHtml(el.name) +
       '" data-parent-kind="' +
@@ -396,9 +403,11 @@
 
     html += '<div class="sjs-ed-adorners">';
     if (isConvertible) {
+      const convTypes = Schema.getConvertibleTypesForMode(type, editorMode);
       html += '<select class="sjs-ed-adorner-select sjs-ed-convert-sel" title="Convert question type">';
-      Schema.CONVERTIBLE_TYPES.forEach(function (t) {
-        html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t)) + "</option>";
+      convTypes.forEach(function (t) {
+        const suffix = editorMode === "xrtoolkit" && !Schema.isElementSupportedInMode(t, editorMode) ? " (unsupported)" : "";
+        html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t) + suffix) + "</option>";
       });
       html += "</select>";
     }
@@ -462,17 +471,26 @@
       '">';
     if (!elements || elements.length === 0) {
       if (containerKind === "page") {
+        const editorMode = State.getEditorMode();
+        const quickPairs =
+          editorMode === "xrtoolkit"
+            ? [
+                ["rating", "Rating Scale"],
+                ["matrix", "Single-Select Matrix"],
+                ["panel", "Panel"]
+              ]
+            : [
+                ["text", "Single-Line Input"],
+                ["radiogroup", "Radio Group"],
+                ["checkbox", "Checkboxes"],
+                ["dropdown", "Dropdown"],
+                ["rating", "Rating Scale"],
+                ["matrix", "Matrix"]
+              ];
         html += '<div class="sjs-ed-empty-dz sjs-ed-empty-welcome" data-dz-index="0">';
         html += '<div class="sjs-ed-empty-title">' + Schema.escapeHtml(emptyText || "This page is empty — drag from the Toolbox or add a question:") + "</div>";
         html += '<div class="sjs-ed-empty-quick">';
-        [
-          ["text", "Single-Line Input"],
-          ["radiogroup", "Radio Group"],
-          ["checkbox", "Checkboxes"],
-          ["dropdown", "Dropdown"],
-          ["rating", "Rating Scale"],
-          ["matrix", "Matrix"]
-        ].forEach(function (pair) {
+        quickPairs.forEach(function (pair) {
           html +=
             '<button type="button" class="sjs-ed-btn-xs sjs-ed-quick-add-el" data-qa-kind="' +
             Schema.escapeHtml(containerKind) +
@@ -534,6 +552,24 @@
 
     html += '<div class="sjs-ed-canvas-scroll">';
 
+    const editorMode = State.getEditorMode();
+    if (editorMode === "xrtoolkit") {
+      const unsupported = Schema.findUnsupportedXrElements(survey);
+      if (unsupported.length > 0) {
+        html += '<div class="sjs-ed-xr-banner">';
+        html += Icons.ui("warning");
+        html +=
+          '<div class="sjs-ed-xr-banner-text"><strong>XRToolkit Support Mode:</strong> ' +
+          unsupported.length +
+          " existing element(s) are not implemented in XRToolkit (<code>" +
+          unsupported.slice(0, 4).map(function (u) { return Schema.escapeHtml(u.name + ": " + u.type); }).join(", ") +
+          (unsupported.length > 4 ? ", ..." : "") +
+          "</code>). Your JSON is untouched — convert them to Rating/Matrix or switch to All Features.</div>";
+        html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-xr-switch-all">Show All Features</button>';
+        html += "</div>";
+      }
+    }
+
     // Survey Header Card
     const surveySel = !selectedDesc || selectedDesc.kind === "survey";
     html += '<div class="sjs-ed-survey-card ' + (surveySel ? "selected" : "") + '" data-select-survey="1">';
@@ -586,7 +622,12 @@
       html += renderElementsDropzone(page.elements || [], "page", page.name, "Drag a question here or click any item in the Toolbox");
 
       html += '<div class="sjs-ed-page-footer">';
-      html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
+      if (editorMode === "xrtoolkit") {
+        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Rating Scale</button>";
+        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-matrix" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Matrix</button>";
+      } else {
+        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
+      }
       html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-panel" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Panel</button>";
       html += "</div>";
       html += "</div>";
@@ -661,6 +702,12 @@
     });
     surveyDescIn.addEventListener("blur", function () {
       State.flushDebouncedCommit();
+    });
+
+    rootEl.querySelectorAll(".sjs-ed-xr-switch-all").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        State.setEditorMode("all");
+      });
     });
 
     // Empty page quick-add buttons
@@ -763,12 +810,23 @@
         State.commitChange("Delete Page");
       });
       pgCard.querySelector(".sjs-ed-pg-add-q").addEventListener("click", function () {
-        const q = Schema.createElement("text", survey);
+        const defaultType = State.getEditorMode() === "xrtoolkit" ? Schema.XRTOOLKIT_CONFIG.defaultQuestionType : "text";
+        const q = Schema.createElement(defaultType, survey);
         page.addElement(q);
         State.setCurrentPageName(page.name);
         State.selectTarget({ kind: "element", name: q.name });
-        State.commitChange("Add Question");
+        State.commitChange("Add " + Schema.getTypeLabel(defaultType));
       });
+      const addMatBtn = pgCard.querySelector(".sjs-ed-pg-add-matrix");
+      if (addMatBtn) {
+        addMatBtn.addEventListener("click", function () {
+          const q = Schema.createElement("matrix", survey);
+          page.addElement(q);
+          State.setCurrentPageName(page.name);
+          State.selectTarget({ kind: "element", name: q.name });
+          State.commitChange("Add Single-Select Matrix");
+        });
+      }
       pgCard.querySelector(".sjs-ed-pg-add-panel").addEventListener("click", function () {
         const p = Schema.createElement("panel", survey);
         page.addElement(p);
@@ -786,10 +844,11 @@
         const name = btn.getAttribute("data-inner-name");
         const container = resolveContainerByDescriptor(survey, kind, name);
         if (!container) return;
-        const q = Schema.createElement("text", survey);
+        const defaultType = State.getEditorMode() === "xrtoolkit" ? Schema.XRTOOLKIT_CONFIG.defaultQuestionType : "text";
+        const q = Schema.createElement(defaultType, survey);
         container.addElement(q);
         State.selectTarget({ kind: "element", name: q.name });
-        State.commitChange("Add Question to " + name);
+        State.commitChange("Add " + Schema.getTypeLabel(defaultType) + " to " + name);
       });
     });
 
@@ -1221,6 +1280,7 @@
       render();
     });
     State.on("page:changed", render);
+    State.on("mode:changed", render);
     render();
   }
 

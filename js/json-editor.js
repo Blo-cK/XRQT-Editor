@@ -156,11 +156,25 @@
           " Schema/Expression Warning(s):</strong> " +
           Schema.escapeHtml(msgs.slice(0, 3).join(" | "));
       } else {
-        statusBox.className = "sjs-ed-json-status ok";
-        statusBox.innerHTML =
-          Icons.ui("check") +
-          " Valid SurveyJS JSON schema" +
-          (dirty ? " (unsaved edits — click Apply Changes)" : " (synced with Designer)");
+        const xrUnsupported =
+          State.getEditorMode() === "xrtoolkit" && check.parsed
+            ? Schema.findUnsupportedXrElements(new Survey.Model(check.parsed))
+            : [];
+        if (xrUnsupported.length > 0) {
+          statusBox.className = "sjs-ed-json-status warn";
+          statusBox.innerHTML =
+            Icons.ui("warning") +
+            " <strong>Valid SurveyJS JSON, but " +
+            xrUnsupported.length +
+            " element(s) are unsupported in XRToolkit Support:</strong> " +
+            Schema.escapeHtml(xrUnsupported.slice(0, 4).map(function (u) { return u.name + " (" + u.type + ")"; }).join(", "));
+        } else {
+          statusBox.className = "sjs-ed-json-status ok";
+          statusBox.innerHTML =
+            Icons.ui("check") +
+            " Valid SurveyJS JSON schema" +
+            (dirty ? " (unsaved edits — click Apply Changes)" : " (synced with Designer)");
+        }
       }
     }
 
@@ -275,7 +289,11 @@
     rootEl.querySelector(".sjs-ed-json-export").addEventListener("click", function () {
       const check = validateRawJson(ta.value);
       const out = check.parsed ? JSON.stringify(check.parsed, null, 2) : ta.value;
-      State.downloadTextFile("survey.json", out, "application/json;charset=utf-8");
+      if (SurveyEditor.App && typeof SurveyEditor.App.requestSurveyExport === "function") {
+        SurveyEditor.App.requestSurveyExport(out, "survey.json", check.parsed);
+      } else {
+        State.downloadTextFile("survey.json", out, "application/json;charset=utf-8");
+      }
     });
 
     updateGutterAndStatus();
@@ -303,6 +321,9 @@
     });
     State.on("survey:reloaded", function () {
       if (State.getActiveTab() === "json") render(true);
+    });
+    State.on("mode:changed", function () {
+      if (State.getActiveTab() === "json") updateGutterAndStatus();
     });
   }
 

@@ -92,15 +92,18 @@
           "</span></div>";
 
         function renderChildNodes(elements, depth) {
+          const mode = State.getEditorMode();
           (elements || []).forEach(function (el) {
             const type = el.getType ? el.getType() : "text";
+            const isUnsupported = !Schema.isElementSupportedInMode(type, mode);
             const isSel =
               selectedDesc &&
               ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
                 ((selectedDesc.kind === "matrixcolumn" || selectedDesc.kind === "multipletextitem") && selectedDesc.ownerName === el.name));
             html +=
               '<div class="sjs-ed-tree-node ' +
-              (isSel ? "selected" : "") +
+              (isSel ? "selected " : "") +
+              (isUnsupported ? "xr-unsupported" : "") +
               '" style="padding-left:' +
               (14 + depth * 12) +
               'px" data-sel-kind="element" data-sel-name="' +
@@ -109,7 +112,9 @@
               Icons.forType(type) +
               '<span class="sjs-ed-tree-label">' +
               Schema.escapeHtml(el.title || el.name) +
-              '</span><span class="sjs-ed-tree-key">' +
+              '</span>' +
+              (isUnsupported ? '<span class="sjs-ed-tree-warn" title="Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ')">⚠</span>' : "") +
+              '<span class="sjs-ed-tree-key">' +
               Schema.escapeHtml(el.name) +
               "</span></div>";
 
@@ -131,12 +136,17 @@
   function render() {
     if (!rootEl) return;
     const survey = State.getSurvey();
+    const editorMode = State.getEditorMode();
     const q = searchQuery.trim().toLowerCase();
 
     let html = '<div class="sjs-ed-toolbox-top">';
     html += '<div class="sjs-ed-sidebar-title">Toolbox</div>';
     html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-compact-toggle" title="Toggle Compact / Full Mode">' + (compactMode ? "Full" : "Compact") + "</button>";
     html += "</div>";
+
+    if (editorMode === "xrtoolkit") {
+      html += '<div class="sjs-ed-tb-mode-pill">XRToolkit Mode · Supported Types Only</div>';
+    }
 
     html += '<div class="sjs-ed-search-wrap">';
     html += Icons.ui("search");
@@ -146,6 +156,7 @@
     html += '<div class="sjs-ed-toolbox-list ' + (compactMode ? "compact" : "") + '">';
     Schema.TOOLBOX_CATALOG.forEach(function (group) {
       const matches = group.items.filter(function (it) {
+        if (!Schema.isElementSupportedInMode(it.type, editorMode)) return false;
         if (!q) return true;
         return (
           it.label.toLowerCase().indexOf(q) !== -1 ||
@@ -272,6 +283,7 @@
     State.on("survey:reloaded", render);
     State.on("selection:changed", render);
     State.on("page:changed", render);
+    State.on("mode:changed", render);
     render();
   }
 

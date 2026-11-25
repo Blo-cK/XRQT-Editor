@@ -33,6 +33,20 @@
     });
   }
 
+  function updateModeUI(mode) {
+    document.querySelectorAll(".sjs-ed-mode-btn[data-editor-mode]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-editor-mode") === mode);
+    });
+    const themeTabBtn = document.querySelector('[data-tab-target="theme"]');
+    if (themeTabBtn) {
+      themeTabBtn.style.display = Schema.isTabSupportedInMode("theme", mode) ? "" : "none";
+    }
+    const appRoot = document.getElementById("sjs-editor-app");
+    if (appRoot) {
+      appRoot.setAttribute("data-editor-mode", mode);
+    }
+  }
+
   function openProjectModal() {
     const wrap = document.createElement("div");
     wrap.innerHTML =
@@ -81,14 +95,33 @@
     });
   }
 
-  function exportSurveyJsonFile() {
+  function requestSurveyExport(customJsonText, customFilename, parsedOverride) {
     State.flushDebouncedCommit();
-    const json = State.getSurveyJSON();
+    const json = parsedOverride || State.getSurveyJSON();
+    const text = customJsonText !== undefined ? customJsonText : JSON.stringify(json, null, 2);
     const titleSlug = String(json.title && typeof json.title === "string" ? json.title : "survey")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "survey";
-    State.downloadTextFile(titleSlug + ".json", JSON.stringify(json, null, 2), "application/json;charset=utf-8");
+    const filename = customFilename || (titleSlug + ".json");
+
+    function doDownload() {
+      State.downloadTextFile(filename, text, "application/json;charset=utf-8");
+    }
+
+    if (State.getEditorMode() === "xrtoolkit") {
+      const checkModel = parsedOverride ? new global.Survey.Model(parsedOverride) : State.getSurvey();
+      const unsupported = Schema.findUnsupportedXrElements(checkModel);
+      if (unsupported.length > 0) {
+        Modals.openXrExportWarningModal(unsupported, doDownload);
+        return;
+      }
+    }
+    doDownload();
+  }
+
+  function exportSurveyJsonFile() {
+    requestSurveyExport();
   }
 
   function init() {
@@ -97,9 +130,9 @@
     // Inject icons into top toolbar buttons
     document.getElementById("sjs-btn-undo").innerHTML = Icons.ui("undo");
     document.getElementById("sjs-btn-redo").innerHTML = Icons.ui("redo");
-    document.getElementById("sjs-btn-open").innerHTML = Icons.ui("upload") + " Open JSON";
-    document.getElementById("sjs-btn-export").innerHTML = Icons.ui("download") + " Export Survey JSON";
-    document.getElementById("sjs-btn-copy").innerHTML = Icons.ui("copy") + " Copy JSON";
+    document.getElementById("sjs-btn-open").innerHTML = Icons.ui("upload") + " Open";
+    document.getElementById("sjs-btn-export").innerHTML = Icons.ui("download") + " Export JSON";
+    document.getElementById("sjs-btn-copy").innerHTML = Icons.ui("copy") + " Copy";
 
     // Mount modules
     SurveyEditor.Toolbox.mount(document.getElementById("sjs-toolbox-panel"));
@@ -118,8 +151,18 @@
       });
     });
 
+    // Mode switching (All vs XRToolkit Support)
+    document.querySelectorAll(".sjs-ed-mode-btn[data-editor-mode]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        State.setEditorMode(btn.getAttribute("data-editor-mode"));
+      });
+    });
+
     State.on("tab:changed", function (info) {
       updateTabPanels(info.tab);
+    });
+    State.on("mode:changed", function (info) {
+      updateModeUI(info.mode);
     });
     State.on("history:changed", updateHeaderButtons);
     State.on("storage:saved", updateHeaderButtons);
@@ -190,9 +233,14 @@
       }
     });
 
+    updateModeUI(State.getEditorMode());
     updateTabPanels(State.getActiveTab());
     updateHeaderButtons();
   }
+
+  SurveyEditor.App = {
+    requestSurveyExport: requestSurveyExport
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
