@@ -535,6 +535,8 @@
     }
   }
 
+  const EMPTY_MATRIX_COL_TEXT = " ";
+
   function createItemValue(clsName, props) {
     let it = Survey.Serializer.createClass(clsName || "itemvalue");
     if (!it) {
@@ -548,6 +550,50 @@
       });
     }
     return it;
+  }
+
+  function getNextMatrixColumnValue(columns) {
+    const used = new Set();
+    (columns || []).forEach(function (c) {
+      if (c && c.value !== undefined && c.value !== null) {
+        used.add(String(c.value));
+      }
+    });
+    let n = (columns ? columns.length : 0) + 1;
+    while (used.has(String(n))) {
+      n++;
+    }
+    return n;
+  }
+
+  function getMatrixColumnDisplayLabel(col) {
+    if (!col) return "";
+    const locStr = getLocalizableString(col, "text");
+    const rawTxt = locStr
+      ? (locStr.getLocaleText("") || "")
+      : (col.text !== undefined && col.text !== null ? String(col.text) : "");
+    if (rawTxt !== "" && rawTxt.trim() === "") return "";
+    if (rawTxt !== "") return rawTxt;
+    if (typeof col.value === "number" || /^\d+$/.test(String(col.value !== undefined && col.value !== null ? col.value : ""))) {
+      return "";
+    }
+    return col.value !== undefined && col.value !== null ? String(col.value) : "";
+  }
+
+  function setMatrixColumnDisplayLabel(col, rawInput, colIndex) {
+    if (!col) return;
+    const str = rawInput !== undefined && rawInput !== null ? String(rawInput) : "";
+    const locStr = getLocalizableString(col, "text");
+    if (str.trim() === "") {
+      if (col.value === undefined || col.value === null || String(col.value) === "") {
+        col.value = (typeof colIndex === "number" ? colIndex : 0) + 1;
+      }
+      if (locStr) locStr.setLocaleText("", EMPTY_MATRIX_COL_TEXT);
+      else col.text = EMPTY_MATRIX_COL_TEXT;
+    } else {
+      if (locStr) locStr.setLocaleText("", str);
+      else col.text = str;
+    }
   }
 
   function generateUniqueName(survey, basePrefix) {
@@ -579,6 +625,12 @@
         { value: "option2", text: "Option 2", imageLink: makePlaceholderImageDataUri("Option 2", "#10b981") }
       ];
       el.showLabel = true;
+    } else if (type === "matrix") {
+      const colProp = Survey.Serializer.findProperty("matrix", "columns");
+      const clsName = (colProp && colProp.className) || "itemvalue";
+      el.columns = [1, 2, 3].map(function (n) {
+        return createItemValue(clsName, { value: n, text: EMPTY_MATRIX_COL_TEXT });
+      });
     } else if (type === "html" && !el.html) {
       el.html = "<p>Enter custom HTML content here...</p>";
     }
@@ -834,8 +886,12 @@
               })
             : null,
           columns: Array.isArray(el.columns)
-            ? el.columns.map(function (c) {
-                return { name: c.name || c.value, title: c.title || c.text || c.name || String(c.value) };
+            ? el.columns.map(function (c, cIdx) {
+                const lbl = getMatrixColumnDisplayLabel(c);
+                return {
+                  name: c.name || c.value,
+                  title: c.title || lbl || c.name || String(cIdx + 1)
+                };
               })
             : null
         });
@@ -962,6 +1018,10 @@
     },
     createElement: createElement,
     createItemValue: createItemValue,
+    EMPTY_MATRIX_COL_TEXT: EMPTY_MATRIX_COL_TEXT,
+    getNextMatrixColumnValue: getNextMatrixColumnValue,
+    getMatrixColumnDisplayLabel: getMatrixColumnDisplayLabel,
+    setMatrixColumnDisplayLabel: setMatrixColumnDisplayLabel,
     getParentContainer: getParentContainer,
     findElementByName: findElementByName,
     getPageForElement: getPageForElement,

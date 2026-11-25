@@ -84,8 +84,8 @@
     const wrap = document.createElement("div");
     let html = '<p class="sjs-ed-help-text">Override displayed text for individual matrix cells (optional).</p>';
     html += '<div class="sjs-ed-matrix-scroll"><table class="sjs-ed-matrix-table"><thead><tr><th>Row \\ Col</th>';
-    cols.forEach(function (c) {
-      html += "<th>" + Schema.escapeHtml(c.text || c.value) + "</th>";
+    cols.forEach(function (c, cIdx) {
+      html += "<th>" + Schema.escapeHtml(Schema.getMatrixColumnDisplayLabel(c) || String(cIdx + 1)) + "</th>";
     });
     html += "</tr></thead><tbody>";
     rows.forEach(function (r, rIdx) {
@@ -145,17 +145,23 @@
     wrap.className = "sjs-ed-col-editor";
     const items = obj[prop.name] || [];
     const isImage = prop.type === "imageitemvalue[]";
+    const isMatrixCol =
+      prop.type === "matrixcolumn[]" ||
+      (obj && obj.getType && obj.getType() === "matrix" && prop.name === "columns");
+    const isNumericItem = isMatrixCol || prop.type === "ratingitem[]";
 
     items.forEach(function (it, idx) {
       const row = document.createElement("div");
       row.className = "sjs-ed-pg-item-row";
       const val = it.value !== undefined ? String(it.value) : "";
       const txtLoc = Schema.getLocalizableString(it, "text");
-      const txt = txtLoc ? txtLoc.getLocaleText("") : it.text || "";
+      const rawTxt = txtLoc ? (txtLoc.getLocaleText("") || "") : (it.text || "");
+      const txt = isMatrixCol ? Schema.getMatrixColumnDisplayLabel(it) : rawTxt;
+      const txtPlaceholder = isMatrixCol ? "#" + (idx + 1) + " (unnamed)" : "text";
 
       row.innerHTML =
         '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="value">' +
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-txt" value="' + Schema.escapeHtml(txt) + '" placeholder="text">' +
+        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-txt" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '">' +
         (isImage ? '<input type="text" class="sjs-ed-input sjs-ed-pg-it-img" value="' + Schema.escapeHtml(it.imageLink || "") + '" placeholder="imageLink">' : "") +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-vis ' + (it.visibleIf ? "active" : "") + '" title="Item visibleIf">' + Icons.ui("wand") + "</button>" +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-del" title="Remove">' + Icons.ui("trash") + "</button>";
@@ -165,14 +171,20 @@
       const imgIn = row.querySelector(".sjs-ed-pg-it-img");
 
       valIn.addEventListener("input", function () {
-        it.value = valIn.value;
+        const rawV = valIn.value;
+        const trimmed = rawV.trim();
+        it.value = isNumericItem && /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : rawV;
         State.scheduleDebouncedCommit("Edit " + prop.name + " value");
       });
       valIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
 
       txtIn.addEventListener("input", function () {
-        if (txtLoc) txtLoc.setLocaleText("", txtIn.value);
-        else it.text = txtIn.value;
+        if (isMatrixCol) {
+          Schema.setMatrixColumnDisplayLabel(it, txtIn.value, idx);
+        } else {
+          if (txtLoc) txtLoc.setLocaleText("", txtIn.value);
+          else it.text = txtIn.value;
+        }
         State.scheduleDebouncedCommit("Edit " + prop.name + " text");
       });
       txtIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -212,7 +224,9 @@
     addBtn.addEventListener("click", function () {
       const nextN = (obj[prop.name] ? obj[prop.name].length : 0) + 1;
       const clsName = prop.className || "itemvalue";
-      const initProps = { value: "item" + nextN, text: "Item " + nextN };
+      const initProps = isMatrixCol
+        ? { value: Schema.getNextMatrixColumnValue(obj[prop.name]), text: Schema.EMPTY_MATRIX_COL_TEXT }
+        : { value: "item" + nextN, text: "Item " + nextN };
       if (isImage) {
         initProps.text = "Option " + nextN;
         initProps.imageLink = Schema.makePlaceholderImageDataUri("Option " + nextN, "#0ea5e9");

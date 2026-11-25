@@ -426,7 +426,12 @@
   function openFastEntryModal(items, onApply) {
     const lines = (items || []).map(function (it) {
       const val = it.value !== undefined ? String(it.value) : "";
-      const txt = it.text !== undefined && it.text !== val ? String(it.text) : "";
+      const locTxt = Schema.getLocalizableString(it, "text");
+      const rawTxt = locTxt ? (locTxt.getLocaleText("") || "") : (it.text !== undefined ? String(it.text) : "");
+      if (rawTxt === Schema.EMPTY_MATRIX_COL_TEXT) {
+        return val + "|";
+      }
+      const txt = rawTxt && rawTxt !== val ? rawTxt : "";
       return txt ? val + "|" + txt : val;
     });
 
@@ -455,9 +460,13 @@
               .map(function (line) {
                 const pipeIdx = line.indexOf("|");
                 if (pipeIdx === -1) return { value: line, text: line };
-                const v = line.slice(0, pipeIdx).trim();
-                const t = line.slice(pipeIdx + 1).trim();
-                return { value: v || t, text: t || v };
+                const vRaw = line.slice(0, pipeIdx).trim();
+                const tTrim = line.slice(pipeIdx + 1).trim();
+                const vParsed = /^-?\d+(\.\d+)?$/.test(vRaw) ? Number(vRaw) : vRaw;
+                if (tTrim === "") {
+                  return { value: vParsed || "", text: Schema.EMPTY_MATRIX_COL_TEXT };
+                }
+                return { value: vParsed || tTrim, text: tTrim };
               });
             onApply(parsed);
           }

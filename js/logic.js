@@ -602,7 +602,10 @@
     rootEl = el;
     State.on("tab:changed", function (info) { if (info && info.tab === "logic") render(); });
     State.on("survey:changed", function (info) {
-      if (State.getActiveTab() === "logic" && (!info || info.source !== "typing")) render();
+      if (State.getActiveTab() !== "logic") return;
+      if (info && info.source === "typing") return;
+      if (info && info.source === "debounced" && rootEl && rootEl.contains(document.activeElement)) return;
+      render();
     });
     State.on("survey:reloaded", function () { if (State.getActiveTab() === "logic") render(); });
   }

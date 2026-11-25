@@ -11,6 +11,7 @@
   let rootEl = null;
   let pageViewMode = "all"; // "all" or "single"
   let dragElementName = null;
+  let docMouseUpBound = false;
 
   function getActiveLocaleKey(survey) {
     return ""; // Always edit default locale string directly on the Designer canvas
@@ -182,18 +183,27 @@
     const cols = el.columns || [];
     const rows = el.rows || [];
     let html = '<div class="sjs-ed-q-body sjs-ed-matrix-body">';
-    html += '<div class="sjs-ed-matrix-scroll"><table class="sjs-ed-matrix-table"><thead><tr><th>';
+    html += '<div class="sjs-ed-matrix-frame"><div class="sjs-ed-matrix-scroll"><table class="sjs-ed-matrix-table"><thead><tr><th class="sjs-ed-matrix-corner">';
     if (type !== "matrixdynamic") html += "Rows \\ Columns";
     else html += "Dynamic Rows";
     html += "</th>";
 
     cols.forEach(function (col, cIdx) {
       if (type === "matrix") {
-        const val = col.value !== undefined ? String(col.value) : "";
-        const txt = getLocText(col, "text") || val;
-        html += '<th data-mcol-idx="' + cIdx + '">';
+        const colNum = String(cIdx + 1);
+        const txt = Schema.getMatrixColumnDisplayLabel(col);
+        html += '<th class="sjs-ed-mcol-th" data-mcol-idx="' + cIdx + '">';
         html += '<div class="sjs-ed-mhead-cell">';
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mcol-text" value="' + Schema.escapeHtml(txt) + '">';
+        html +=
+          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-mcol-text" value="' +
+          Schema.escapeHtml(txt) +
+          '" placeholder="' +
+          colNum +
+          '" title="Column ' +
+          colNum +
+          ' label (optional)" aria-label="Column ' +
+          colNum +
+          ' label">';
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mcol-del" title="Remove column">' + Icons.ui("close") + "</button>";
         html += "</div></th>";
       } else {
@@ -224,13 +234,18 @@
       rows.forEach(function (r, rIdx) {
         const rVal = r.value !== undefined ? String(r.value) : "";
         const rTxt = getLocText(r, "text") || rVal;
-        html += '<tr data-mrow-idx="' + rIdx + '"><td><div class="sjs-ed-mrow-cell">';
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mrow-text" value="' + Schema.escapeHtml(rTxt) + '">';
+        html += '<tr data-mrow-idx="' + rIdx + '"><td class="sjs-ed-mrow-td"><div class="sjs-ed-mrow-cell">';
+        html +=
+          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-mrow-text" value="' +
+          Schema.escapeHtml(rTxt) +
+          '" placeholder="Row ' +
+          (rIdx + 1) +
+          '">';
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mrow-del" title="Remove row">' + Icons.ui("close") + "</button>";
         html += "</div></td>";
         cols.forEach(function (col) {
           if (type === "matrix") {
-            html += '<td><span class="sjs-ed-ind-radio"></span></td>';
+            html += '<td class="sjs-ed-mcell-td"><span class="sjs-ed-ind-radio"></span></td>';
           } else {
             html += '<td><span class="sjs-ed-cell-mock">' + Schema.escapeHtml(col.cellType === "default" ? el.cellType || "dropdown" : col.cellType) + "</span></td>";
           }
@@ -239,12 +254,18 @@
       });
     }
 
-    html += "</tbody></table></div>";
+    html += "</tbody></table></div></div>";
     html += '<div class="sjs-ed-inline-actions">';
     html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-mcol">' + Icons.ui("plus") + " Add Column</button>";
     if (type !== "matrixdynamic") {
       html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-mrow">' + Icons.ui("plus") + " Add Row</button>";
     }
+    html +=
+      '<span class="sjs-ed-matrix-meta">' +
+      cols.length +
+      (cols.length === 1 ? " column" : " columns") +
+      (type !== "matrixdynamic" ? " · " + rows.length + (rows.length === 1 ? " row" : " rows") : "") +
+      "</span>";
     html += "</div></div>";
     return html;
   }
@@ -296,19 +317,64 @@
     } else if (type === "rating") {
       const min = el.rateMin !== undefined ? el.rateMin : 1;
       const max = el.rateMax !== undefined ? el.rateMax : 5;
-      const step = el.rateStep || 1;
+      const step = el.rateStep && el.rateStep > 0 ? el.rateStep : 1;
       const rateType = el.rateType || "labels";
-      html += '<div class="sjs-ed-mock-rating">';
-      if (el.minRateDescription) html += '<span class="sjs-ed-rate-desc">' + Schema.escapeHtml(el.minRateDescription) + "</span>";
-      const values = el.rateValues && el.rateValues.length > 0 ? el.rateValues.map(function (v) { return v.text || v.value; }) : [];
+      const minDesc = getLocText(el, "minRateDescription");
+      const maxDesc = getLocText(el, "maxRateDescription");
+      const loc = el.rateDescriptionLocation || "leftRight";
+      const asExtreme = Boolean(el.displayRateDescriptionsAsExtremeItems);
+
+      const values = el.rateValues && el.rateValues.length > 0
+        ? el.rateValues.map(function (v) { return getLocText(v, "text") || v.text || v.value; })
+        : [];
       if (values.length === 0) {
-        for (let v = min; v <= max && values.length < 12; v += step) values.push(v);
+        for (let v = min; v <= max && values.length < 20; v += step) values.push(v);
       }
-      values.forEach(function (v) {
-        html += '<span class="sjs-ed-rate-chip">' + (rateType === "stars" ? "★" : rateType === "smileys" ? "☺" : Schema.escapeHtml(v)) + "</span>";
-      });
-      if (el.maxRateDescription) html += '<span class="sjs-ed-rate-desc">' + Schema.escapeHtml(el.maxRateDescription) + "</span>";
-      html += "</div>";
+
+      const minInput =
+        '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-min-input" value="' +
+        Schema.escapeHtml(minDesc) +
+        '" placeholder="Min label..." aria-label="Minimum rate description" title="minRateDescription">';
+      const maxInput =
+        '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-max-input" value="' +
+        Schema.escapeHtml(maxDesc) +
+        '" placeholder="Max label..." aria-label="Maximum rate description" title="maxRateDescription">';
+
+      function getChipGlyph(v) {
+        return rateType === "stars" ? "★" : rateType === "smileys" ? "☺" : Schema.escapeHtml(v);
+      }
+
+      if (asExtreme && values.length >= 2) {
+        html += '<div class="sjs-ed-rating-widget loc-extreme"><div class="sjs-ed-rating-scale">';
+        values.forEach(function (v, i) {
+          if (i === 0) {
+            html += '<span class="sjs-ed-rate-chip is-extreme"><span class="sjs-ed-rate-ext-val">' + getChipGlyph(v) + "</span>" + minInput + "</span>";
+          } else if (i === values.length - 1) {
+            html += '<span class="sjs-ed-rate-chip is-extreme"><span class="sjs-ed-rate-ext-val">' + getChipGlyph(v) + "</span>" + maxInput + "</span>";
+          } else {
+            html += '<span class="sjs-ed-rate-chip">' + getChipGlyph(v) + "</span>";
+          }
+        });
+        html += "</div></div>";
+      } else {
+        let chipsHtml = '<div class="sjs-ed-rating-scale">';
+        values.forEach(function (v) {
+          chipsHtml += '<span class="sjs-ed-rate-chip">' + getChipGlyph(v) + "</span>";
+        });
+        chipsHtml += "</div>";
+
+        html += '<div class="sjs-ed-rating-widget loc-' + Schema.escapeHtml(loc) + '">';
+        if (loc === "top") {
+          html += '<div class="sjs-ed-rating-desc-row">' + minInput + maxInput + "</div>" + chipsHtml;
+        } else if (loc === "bottom") {
+          html += chipsHtml + '<div class="sjs-ed-rating-desc-row">' + minInput + maxInput + "</div>";
+        } else if (loc === "topBottom") {
+          html += '<div class="sjs-ed-rating-desc-row is-start">' + minInput + "</div>" + chipsHtml + '<div class="sjs-ed-rating-desc-row is-end">' + maxInput + "</div>";
+        } else {
+          html += minInput + chipsHtml + maxInput;
+        }
+        html += "</div>";
+      }
     } else if (type === "slider") {
       html +=
         '<div class="sjs-ed-mock-slider"><span>' +
@@ -381,7 +447,7 @@
       (isSelected ? "selected " : "") +
       (isContainer ? "is-container " : "") +
       (isUnsupportedXr ? "xr-unsupported " : "") +
-      '" draggable="true" data-el-name="' +
+      '" data-el-name="' +
       Schema.escapeHtml(el.name) +
       '" data-parent-kind="' +
       Schema.escapeHtml(containerKind) +
@@ -890,9 +956,22 @@
         State.selectTarget({ kind: "element", name: el.name }, { fromDesignerFocus: true });
       });
 
+      // Direct child selectors only (avoid stealing events from nested panel elements!)
+      const directTop = card.firstElementChild;
+      const dragHandle = directTop.querySelector(".sjs-ed-drag-handle");
+      if (dragHandle) {
+        dragHandle.addEventListener("mousedown", function (ev) {
+          ev.stopPropagation();
+          card.setAttribute("draggable", "true");
+        });
+        dragHandle.addEventListener("mouseup", function () {
+          card.removeAttribute("draggable");
+        });
+      }
+
       card.addEventListener("dragstart", function (ev) {
         if (ev.target.closest(".sjs-ed-el-card") !== card) return;
-        if (ev.target.closest("input,select,textarea,button")) {
+        if (!card.hasAttribute("draggable") || ev.target.closest("input,select,textarea,button")) {
           ev.preventDefault();
           return;
         }
@@ -908,6 +987,7 @@
       });
       card.addEventListener("dragend", function () {
         dragElementName = null;
+        card.removeAttribute("draggable");
         card.classList.remove("dragging");
         rootEl.querySelectorAll(".drop-before,.drop-after,.drag-over").forEach(function (n) {
           n.classList.remove("drop-before", "drop-after", "drag-over");
@@ -937,8 +1017,6 @@
         handleDropOnContainer(ev, parentKind, parentName, isTop ? elIndex : elIndex + 1);
       });
 
-      // Direct child selectors only (avoid stealing events from nested panel elements!)
-      const directTop = card.firstElementChild;
       const nameIn = directTop.querySelector(".sjs-ed-el-name-input");
       nameIn.addEventListener("change", function () {
         const nextName = nameIn.value.trim();
@@ -1140,6 +1218,24 @@
       });
     });
 
+    // Rating Scale inline descriptions
+    const minRateIn = bodyEl.querySelector(".sjs-ed-rate-min-input");
+    if (minRateIn) {
+      minRateIn.addEventListener("input", function () {
+        setLocText(el, "minRateDescription", minRateIn.value);
+        State.scheduleDebouncedCommit("Edit Min Rate Description");
+      });
+      minRateIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+    }
+    const maxRateIn = bodyEl.querySelector(".sjs-ed-rate-max-input");
+    if (maxRateIn) {
+      maxRateIn.addEventListener("input", function () {
+        setLocText(el, "maxRateDescription", maxRateIn.value);
+        State.scheduleDebouncedCommit("Edit Max Rate Description");
+      });
+      maxRateIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+    }
+
     // Matrix inline
     bodyEl.querySelectorAll("[data-mcol-idx]").forEach(function (th) {
       const idx = Number(th.getAttribute("data-mcol-idx"));
@@ -1147,7 +1243,7 @@
       if (!col) return;
       const inp = th.querySelector(".sjs-ed-mcol-text");
       inp.addEventListener("input", function () {
-        setLocText(col, "text", inp.value);
+        Schema.setMatrixColumnDisplayLabel(col, inp.value, idx);
         State.scheduleDebouncedCommit("Edit Matrix Column");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -1197,10 +1293,17 @@
     const addMCol = bodyEl.querySelector(".sjs-ed-add-mcol");
     if (addMCol) {
       addMCol.addEventListener("click", function () {
-        const n = (el.columns ? el.columns.length : 0) + 1;
         if (el.getType() === "matrix") {
-          el.columns.push(new Survey.ItemValue("Column " + n));
+          const colProp = Survey.Serializer.findProperty("matrix", "columns");
+          const clsName = (colProp && colProp.className) || "itemvalue";
+          el.columns.push(
+            Schema.createItemValue(clsName, {
+              value: Schema.getNextMatrixColumnValue(el.columns),
+              text: Schema.EMPTY_MATRIX_COL_TEXT
+            })
+          );
         } else {
+          const n = (el.columns ? el.columns.length : 0) + 1;
           el.addColumn("Column " + n);
         }
         State.commitChange("Add Matrix Column");
@@ -1266,6 +1369,15 @@
 
   function mount(el) {
     rootEl = el;
+    if (!docMouseUpBound) {
+      docMouseUpBound = true;
+      document.addEventListener("mouseup", function () {
+        if (!rootEl) return;
+        rootEl.querySelectorAll(".sjs-ed-el-card[draggable]").forEach(function (c) {
+          c.removeAttribute("draggable");
+        });
+      });
+    }
     State.on("survey:changed", function (info) {
       if (info && info.source === "typing") return;
       if (info && info.source === "debounced" && rootEl && rootEl.contains(document.activeElement)) return;
