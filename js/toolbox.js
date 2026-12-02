@@ -95,7 +95,8 @@
           const mode = State.getEditorMode();
           (elements || []).forEach(function (el) {
             const type = el.getType ? el.getType() : "text";
-            const isUnsupported = !Schema.isElementSupportedInMode(type, mode);
+            const mappedTarget = mode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
+            const isUnsupported = !Schema.isElementSupportedInMode(type, mode) && !mappedTarget;
             const isSel =
               selectedDesc &&
               ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
@@ -113,7 +114,11 @@
               '<span class="sjs-ed-tree-label">' +
               Schema.escapeHtml(el.title || el.name) +
               '</span>' +
-              (isUnsupported ? '<span class="sjs-ed-tree-warn" title="Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ')">⚠</span>' : "") +
+              (mappedTarget
+                ? '<span class="sjs-ed-tree-info" title="XRQT: interpreted as ' + Schema.escapeHtml(mappedTarget) + '">ℹ</span>'
+                : isUnsupported
+                ? '<span class="sjs-ed-tree-warn" title="Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ')">⚠</span>'
+                : "") +
               '<span class="sjs-ed-tree-key">' +
               Schema.escapeHtml(el.name) +
               "</span></div>";

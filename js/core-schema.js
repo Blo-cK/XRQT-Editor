@@ -151,7 +151,6 @@
       "radiogroup",
       "boolean",
       "checkbox",
-      "tagbox",
       "rating",
       "matrix",
       "dropdown",
@@ -162,12 +161,17 @@
       "radiogroup",
       "boolean",
       "checkbox",
-      "tagbox",
       "rating",
       "matrix",
       "dropdown",
       "imagepicker"
     ],
+    mappedElementTypes: {
+      tagbox: "checkbox"
+    },
+    elementNotes: {
+      boolean: "XRQT: represented as a radio button group with prefilled answers"
+    },
     phase4ElementTypes: ["text", "comment"],
     defaultQuestionType: "rating",
     supportedTabs: ["designer", "preview", "logic", "json", "translation"]
@@ -175,6 +179,14 @@
 
   function isElementPhase4InXr(type) {
     return XRTOOLKIT_CONFIG.phase4ElementTypes.indexOf(type) !== -1;
+  }
+
+  function getXrMappedType(type) {
+    return (XRTOOLKIT_CONFIG.mappedElementTypes && XRTOOLKIT_CONFIG.mappedElementTypes[type]) || null;
+  }
+
+  function getXrElementNote(type) {
+    return (XRTOOLKIT_CONFIG.elementNotes && XRTOOLKIT_CONFIG.elementNotes[type]) || null;
   }
 
   function isElementSupportedInMode(type, editorMode) {
@@ -202,7 +214,7 @@
     (survey.pages || []).forEach(function (page) {
       walkElements(page.elements || [], function (el) {
         const type = el.getType ? el.getType() : "text";
-        if (!isElementSupportedInMode(type, "xrtoolkit")) {
+        if (!isElementSupportedInMode(type, "xrtoolkit") && !getXrMappedType(type)) {
           unsupported.push({
             name: el.name,
             title: el.title || el.name,
@@ -1051,6 +1063,8 @@
     CATEGORY_ORDER: CATEGORY_ORDER,
     isElementSupportedInMode: isElementSupportedInMode,
     isElementPhase4InXr: isElementPhase4InXr,
+    getXrMappedType: getXrMappedType,
+    getXrElementNote: getXrElementNote,
     isTabSupportedInMode: isTabSupportedInMode,
     getConvertibleTypesForMode: getConvertibleTypesForMode,
     findUnsupportedXrElements: findUnsupportedXrElements,

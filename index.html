@@ -342,14 +342,38 @@ html, body {
   border-left: 4px solid #f59e0b;
 }
 
+.sjs-ed-el-card.xr-mapped {
+  border-color: #f97316;
+  border-left: 4px solid #f97316;
+}
+
 .sjs-ed-badge.xr-warn {
   background: #fef3c7;
   border-color: #f59e0b;
   color: #92400e;
 }
 
+.sjs-ed-badge.xr-info {
+  background: #fff7ed;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+
+.sjs-ed-badge.xr-note {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+}
+
 .sjs-ed-tree-warn {
   color: #d97706;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sjs-ed-tree-info {
+  color: #ea580c;
   font-size: 11px;
   font-weight: 700;
   flex-shrink: 0;
@@ -2866,7 +2890,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       "radiogroup",
       "boolean",
       "checkbox",
-      "tagbox",
       "rating",
       "matrix",
       "dropdown",
@@ -2877,12 +2900,17 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       "radiogroup",
       "boolean",
       "checkbox",
-      "tagbox",
       "rating",
       "matrix",
       "dropdown",
       "imagepicker"
     ],
+    mappedElementTypes: {
+      tagbox: "checkbox"
+    },
+    elementNotes: {
+      boolean: "XRQT: represented as a radio button group with prefilled answers"
+    },
     phase4ElementTypes: ["text", "comment"],
     defaultQuestionType: "rating",
     supportedTabs: ["designer", "preview", "logic", "json", "translation"]
@@ -2890,6 +2918,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function isElementPhase4InXr(type) {
     return XRTOOLKIT_CONFIG.phase4ElementTypes.indexOf(type) !== -1;
+  }
+
+  function getXrMappedType(type) {
+    return (XRTOOLKIT_CONFIG.mappedElementTypes && XRTOOLKIT_CONFIG.mappedElementTypes[type]) || null;
+  }
+
+  function getXrElementNote(type) {
+    return (XRTOOLKIT_CONFIG.elementNotes && XRTOOLKIT_CONFIG.elementNotes[type]) || null;
   }
 
   function isElementSupportedInMode(type, editorMode) {
@@ -2917,7 +2953,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     (survey.pages || []).forEach(function (page) {
       walkElements(page.elements || [], function (el) {
         const type = el.getType ? el.getType() : "text";
-        if (!isElementSupportedInMode(type, "xrtoolkit")) {
+        if (!isElementSupportedInMode(type, "xrtoolkit") && !getXrMappedType(type)) {
           unsupported.push({
             name: el.name,
             title: el.title || el.name,
@@ -3766,6 +3802,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     CATEGORY_ORDER: CATEGORY_ORDER,
     isElementSupportedInMode: isElementSupportedInMode,
     isElementPhase4InXr: isElementPhase4InXr,
+    getXrMappedType: getXrMappedType,
+    getXrElementNote: getXrElementNote,
     isTabSupportedInMode: isTabSupportedInMode,
     getConvertibleTypesForMode: getConvertibleTypesForMode,
     findUnsupportedXrElements: findUnsupportedXrElements,
@@ -5165,7 +5203,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           const mode = State.getEditorMode();
           (elements || []).forEach(function (el) {
             const type = el.getType ? el.getType() : "text";
-            const isUnsupported = !Schema.isElementSupportedInMode(type, mode);
+            const mappedTarget = mode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
+            const isUnsupported = !Schema.isElementSupportedInMode(type, mode) && !mappedTarget;
             const isSel =
               selectedDesc &&
               ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
@@ -5183,7 +5222,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
               '<span class="sjs-ed-tree-label">' +
               Schema.escapeHtml(el.title || el.name) +
               '</span>' +
-              (isUnsupported ? '<span class="sjs-ed-tree-warn" title="Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ')">⚠</span>' : "") +
+              (mappedTarget
+                ? '<span class="sjs-ed-tree-info" title="XRQT: interpreted as ' + Schema.escapeHtml(mappedTarget) + '">ℹ</span>'
+                : isUnsupported
+                ? '<span class="sjs-ed-tree-warn" title="Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ')">⚠</span>'
+                : "") +
               '<span class="sjs-ed-tree-key">' +
               Schema.escapeHtml(el.name) +
               "</span></div>";
@@ -5788,11 +5831,20 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   function renderStatusBadges(el) {
     const badges = [];
     const type = el.getType ? el.getType() : "text";
-    if (!Schema.isElementSupportedInMode(type, State.getEditorMode())) {
+    const editorMode = State.getEditorMode();
+    const mappedXrTarget = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
+    if (mappedXrTarget) {
+      badges.push('<span class="sjs-ed-badge xr-info">ℹ XRQT: interpreted as ' + Schema.escapeHtml(mappedXrTarget) + "</span>");
+    } else if (!Schema.isElementSupportedInMode(type, editorMode)) {
       const xrMsg = Schema.isElementPhase4InXr && Schema.isElementPhase4InXr(type)
         ? "⚠ Phase 4 / No VR-UI yet (" + Schema.escapeHtml(type) + ")"
         : "⚠ Unsupported in XRToolkit (" + Schema.escapeHtml(type) + ")";
       badges.push('<span class="sjs-ed-badge xr-warn">' + xrMsg + "</span>");
+    } else if (editorMode === "xrtoolkit" && Schema.getXrElementNote) {
+      const xrNote = Schema.getXrElementNote(type);
+      if (xrNote) {
+        badges.push('<span class="sjs-ed-badge xr-note">ℹ ' + Schema.escapeHtml(xrNote) + "</span>");
+      }
     }
     if (el.visible === false) badges.push('<span class="sjs-ed-badge warn">Hidden</span>');
     if (el.readOnly) badges.push('<span class="sjs-ed-badge">Read-Only</span>');
@@ -5807,7 +5859,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   function renderElementCard(el, index, totalCount, containerKind, containerName) {
     const type = el.getType ? el.getType() : "text";
     const editorMode = State.getEditorMode();
-    const isUnsupportedXr = !Schema.isElementSupportedInMode(type, editorMode);
+    const mappedXrTarget = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
+    const isMappedXr = Boolean(mappedXrTarget);
+    const isUnsupportedXr = !Schema.isElementSupportedInMode(type, editorMode) && !isMappedXr;
     const selectedDesc = State.getSelectedDescriptor();
     const isSelected =
       selectedDesc &&
@@ -5821,6 +5875,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       (isSelected ? "selected " : "") +
       (isContainer ? "is-container " : "") +
       (isUnsupportedXr ? "xr-unsupported " : "") +
+      (isMappedXr ? "xr-mapped " : "") +
       '" data-el-name="' +
       Schema.escapeHtml(el.name) +
       '" data-parent-kind="' +
@@ -5846,7 +5901,12 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const convTypes = Schema.getConvertibleTypesForMode(type, editorMode);
       html += '<select class="sjs-ed-adorner-select sjs-ed-convert-sel" title="Convert question type">';
       convTypes.forEach(function (t) {
-        const suffix = editorMode === "xrtoolkit" && !Schema.isElementSupportedInMode(t, editorMode) ? " (unsupported)" : "";
+        const tMapped = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(t) : null;
+        const suffix = tMapped
+          ? " (→ " + tMapped + ")"
+          : editorMode === "xrtoolkit" && !Schema.isElementSupportedInMode(t, editorMode)
+          ? " (unsupported)"
+          : "";
         html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t) + suffix) + "</option>";
       });
       html += "</select>";

@@ -418,11 +418,20 @@
   function renderStatusBadges(el) {
     const badges = [];
     const type = el.getType ? el.getType() : "text";
-    if (!Schema.isElementSupportedInMode(type, State.getEditorMode())) {
+    const editorMode = State.getEditorMode();
+    const mappedXrTarget = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
+    if (mappedXrTarget) {
+      badges.push('<span class="sjs-ed-badge xr-info">ℹ XRQT: interpreted as ' + Schema.escapeHtml(mappedXrTarget) + "</span>");
+    } else if (!Schema.isElementSupportedInMode(type, editorMode)) {
       const xrMsg = Schema.isElementPhase4InXr && Schema.isElementPhase4InXr(type)
         ? "⚠ Phase 4 / No VR-UI yet (" + Schema.escapeHtml(type) + ")"
         : "⚠ Unsupported in XRToolkit (" + Schema.escapeHtml(type) + ")";
       badges.push('<span class="sjs-ed-badge xr-warn">' + xrMsg + "</span>");
+    } else if (editorMode === "xrtoolkit" && Schema.getXrElementNote) {
+      const xrNote = Schema.getXrElementNote(type);
+      if (xrNote) {
+        badges.push('<span class="sjs-ed-badge xr-note">ℹ ' + Schema.escapeHtml(xrNote) + "</span>");
+      }
     }
     if (el.visible === false) badges.push('<span class="sjs-ed-badge warn">Hidden</span>');
     if (el.readOnly) badges.push('<span class="sjs-ed-badge">Read-Only</span>');
@@ -437,7 +446,9 @@
   function renderElementCard(el, index, totalCount, containerKind, containerName) {
     const type = el.getType ? el.getType() : "text";
     const editorMode = State.getEditorMode();
-    const isUnsupportedXr = !Schema.isElementSupportedInMode(type, editorMode);
+    const mappedXrTarget = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
+    const isMappedXr = Boolean(mappedXrTarget);
+    const isUnsupportedXr = !Schema.isElementSupportedInMode(type, editorMode) && !isMappedXr;
     const selectedDesc = State.getSelectedDescriptor();
     const isSelected =
       selectedDesc &&
@@ -451,6 +462,7 @@
       (isSelected ? "selected " : "") +
       (isContainer ? "is-container " : "") +
       (isUnsupportedXr ? "xr-unsupported " : "") +
+      (isMappedXr ? "xr-mapped " : "") +
       '" data-el-name="' +
       Schema.escapeHtml(el.name) +
       '" data-parent-kind="' +
@@ -476,7 +488,12 @@
       const convTypes = Schema.getConvertibleTypesForMode(type, editorMode);
       html += '<select class="sjs-ed-adorner-select sjs-ed-convert-sel" title="Convert question type">';
       convTypes.forEach(function (t) {
-        const suffix = editorMode === "xrtoolkit" && !Schema.isElementSupportedInMode(t, editorMode) ? " (unsupported)" : "";
+        const tMapped = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(t) : null;
+        const suffix = tMapped
+          ? " (→ " + tMapped + ")"
+          : editorMode === "xrtoolkit" && !Schema.isElementSupportedInMode(t, editorMode)
+          ? " (unsupported)"
+          : "";
         html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t) + suffix) + "</option>";
       });
       html += "</select>";
