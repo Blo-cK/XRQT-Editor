@@ -509,6 +509,7 @@
     const wrap = document.createElement("div");
     let listHtml = '<ul class="sjs-ed-xr-warn-list">';
     unsupportedList.forEach(function (item) {
+      const phase4Note = Schema.isElementPhase4InXr && Schema.isElementPhase4InXr(item.type) ? " — <em>Phase 4 / no VR-UI prefab yet</em>" : "";
       listHtml +=
         "<li><code>" +
         Schema.escapeHtml(item.name) +
@@ -518,16 +519,25 @@
         Schema.escapeHtml(item.type) +
         "</code> on " +
         Schema.escapeHtml(item.pageName) +
-        ")</li>";
+        ")" +
+        phase4Note +
+        "</li>";
     });
     listHtml += "</ul>";
+
+    const supportedNames = Schema.XRTOOLKIT_CONFIG.supportedElementTypes
+      .concat(["page"])
+      .map(function (t) { return "<code>" + Schema.escapeHtml(t) + "</code>"; })
+      .join(", ");
 
     wrap.innerHTML =
       '<div class="sjs-ed-xr-modal-note">' +
       Icons.ui("warning") +
       "<span>This survey contains <strong>" +
       unsupportedList.length +
-      "</strong> element(s) not implemented in <strong>XRToolkit Support</strong> mode (only <code>rating</code>, <code>matrix</code>, <code>panel</code>, and <code>page</code> are supported):</span></div>" +
+      "</strong> element(s) without VR-UI support in <strong>XRToolkit Support</strong> mode (supported: " +
+      supportedNames +
+      "):</span></div>" +
       listHtml +
       '<p class="sjs-ed-help-text">Exporting keeps your JSON unchanged. You can export as-is or cancel to convert/remove unsupported questions first.</p>';
 

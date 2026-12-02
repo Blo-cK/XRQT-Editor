@@ -245,7 +245,8 @@
         html += "</div></td>";
         cols.forEach(function (col) {
           if (type === "matrix") {
-            html += '<td class="sjs-ed-mcell-td"><span class="sjs-ed-ind-radio"></span></td>';
+            const indCls = el.cellType === "checkbox" ? "sjs-ed-ind-check" : "sjs-ed-ind-radio";
+            html += '<td class="sjs-ed-mcell-td"><span class="' + indCls + '"></span></td>';
           } else {
             html += '<td><span class="sjs-ed-cell-mock">' + Schema.escapeHtml(col.cellType === "default" ? el.cellType || "dropdown" : col.cellType) + "</span></td>";
           }
@@ -328,7 +329,7 @@
         ? el.rateValues.map(function (v) { return getLocText(v, "text") || v.text || v.value; })
         : [];
       if (values.length === 0) {
-        for (let v = min; v <= max && values.length < 20; v += step) values.push(v);
+        for (let v = min; v <= max && values.length < 51; v += step) values.push(v);
       }
 
       const minInput =
@@ -418,7 +419,10 @@
     const badges = [];
     const type = el.getType ? el.getType() : "text";
     if (!Schema.isElementSupportedInMode(type, State.getEditorMode())) {
-      badges.push('<span class="sjs-ed-badge xr-warn">⚠ Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ")</span>");
+      const xrMsg = Schema.isElementPhase4InXr && Schema.isElementPhase4InXr(type)
+        ? "⚠ Phase 4 / No VR-UI yet (" + Schema.escapeHtml(type) + ")"
+        : "⚠ Unsupported in XRToolkit (" + Schema.escapeHtml(type) + ")";
+      badges.push('<span class="sjs-ed-badge xr-warn">' + xrMsg + "</span>");
     }
     if (el.visible === false) badges.push('<span class="sjs-ed-badge warn">Hidden</span>');
     if (el.readOnly) badges.push('<span class="sjs-ed-badge">Read-Only</span>');
@@ -541,8 +545,13 @@
         const quickPairs =
           editorMode === "xrtoolkit"
             ? [
+                ["radiogroup", "Radio Group"],
+                ["checkbox", "Checkboxes"],
+                ["dropdown", "Dropdown"],
                 ["rating", "Rating Scale"],
-                ["matrix", "Single-Select Matrix"],
+                ["matrix", "Matrix"],
+                ["imagepicker", "Image Picker"],
+                ["boolean", "Yes/No"],
                 ["panel", "Panel"]
               ]
             : [
@@ -630,7 +639,7 @@
           " existing element(s) are not implemented in XRToolkit (<code>" +
           unsupported.slice(0, 4).map(function (u) { return Schema.escapeHtml(u.name + ": " + u.type); }).join(", ") +
           (unsupported.length > 4 ? ", ..." : "") +
-          "</code>). Your JSON is untouched — convert them to Rating/Matrix or switch to All Features.</div>";
+          "</code>). Your JSON is untouched — convert them to an XRToolkit-supported type or switch to All Features.</div>";
         html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-xr-switch-all">Show All Features</button>';
         html += "</div>";
       }

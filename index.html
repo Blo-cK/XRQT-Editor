@@ -2843,13 +2843,54 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     "filter"
   ];
 
-  // Central XRToolkit support configuration — add new implemented types/tabs here.
+  // Register XRQT-specific optional properties on SurveyJS Serializer (omitted from JSON when empty)
+  if (Survey && Survey.Serializer) {
+    if (!Survey.Serializer.findProperty("rating", "middleRateDescription")) {
+      Survey.Serializer.addProperty("rating", {
+        name: "middleRateDescription",
+        type: "string",
+        isLocalizable: true
+      });
+    }
+    if (!Survey.Serializer.findProperty("survey", "questionnaireId")) {
+      Survey.Serializer.addProperty("survey", {
+        name: "questionnaireId",
+        type: "string"
+      });
+    }
+  }
+
+  // Central XRQT / XRToolkit support configuration (Phase 3.1 — fully supported VR-UI templates)
   const XRTOOLKIT_CONFIG = {
-    supportedElementTypes: ["rating", "matrix", "panel"],
-    supportedConvertibleTypes: ["rating", "matrix"],
+    supportedElementTypes: [
+      "radiogroup",
+      "boolean",
+      "checkbox",
+      "tagbox",
+      "rating",
+      "matrix",
+      "dropdown",
+      "imagepicker",
+      "panel"
+    ],
+    supportedConvertibleTypes: [
+      "radiogroup",
+      "boolean",
+      "checkbox",
+      "tagbox",
+      "rating",
+      "matrix",
+      "dropdown",
+      "imagepicker"
+    ],
+    phase4ElementTypes: ["text", "comment"],
     defaultQuestionType: "rating",
     supportedTabs: ["designer", "preview", "logic", "json", "translation"]
   };
+
+  function isElementPhase4InXr(type) {
+    return XRTOOLKIT_CONFIG.phase4ElementTypes.indexOf(type) !== -1;
+  }
 
   function isElementSupportedInMode(type, editorMode) {
     if (editorMode !== "xrtoolkit") return true;
@@ -2925,6 +2966,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
     if (
       name === "name" ||
+      name === "questionnaireId" ||
       name === "title" ||
       name === "description" ||
       name === "placeholder" ||
@@ -3062,6 +3104,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       name.indexOf("rate") === 0 ||
       name === "autoGenerate" ||
       name === "minRateDescription" ||
+      name === "middleRateDescription" ||
       name === "maxRateDescription" ||
       name === "displayRateDescriptionsAsExtremeItems" ||
       name === "scaleColorMode" ||
@@ -3722,6 +3765,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     XRTOOLKIT_CONFIG: XRTOOLKIT_CONFIG,
     CATEGORY_ORDER: CATEGORY_ORDER,
     isElementSupportedInMode: isElementSupportedInMode,
+    isElementPhase4InXr: isElementPhase4InXr,
     isTabSupportedInMode: isTabSupportedInMode,
     getConvertibleTypesForMode: getConvertibleTypesForMode,
     findUnsupportedXrElements: findUnsupportedXrElements,
@@ -3795,8 +3839,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       json: createBlankSurveyJSON()
     },
     xrToolkitSample: {
-      name: "XRToolkit Playtest Survey (Rating & Matrix)",
-      description: "Uses only XRToolkit-supported elements (Pages, Panels, Rating Scale, Single-Select Matrix, Logic & Translations).",
+      name: "XRToolkit Playtest Survey (XRQT Phase 3.1)",
+      description: "Uses only XRQT-supported VR-UI templates (Single/Multiple Choice, Dropdown, Image Picker, Boolean, Rating, Matrix, Panels, visibleIf & Translations).",
       xrCompatible: true,
       json: {
         title: {
@@ -3804,8 +3848,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           de: "XR-Playtest-Auswertung"
         },
         description: {
-          default: "Compatible with XRToolkit (Panels, Rating Scales, Single-Select Matrices).",
-          de: "Kompatibel mit XRToolkit (Panels, Bewertungsskalen, Matrizen)."
+          default: "Compatible with XRQT (Choice, Dropdown, Image Choice, Boolean, Rating, Matrix, Panels, visibleIf).",
+          de: "Kompatibel mit XRQT (Auswahl, Dropdown, Bildauswahl, Ja/Nein, Bewertung, Matrix, Panels, visibleIf)."
         },
         showProgressBar: true,
         progressBarLocation: "top",
@@ -4960,6 +5004,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const wrap = document.createElement("div");
     let listHtml = '<ul class="sjs-ed-xr-warn-list">';
     unsupportedList.forEach(function (item) {
+      const phase4Note = Schema.isElementPhase4InXr && Schema.isElementPhase4InXr(item.type) ? " — <em>Phase 4 / no VR-UI prefab yet</em>" : "";
       listHtml +=
         "<li><code>" +
         Schema.escapeHtml(item.name) +
@@ -4969,16 +5014,25 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         Schema.escapeHtml(item.type) +
         "</code> on " +
         Schema.escapeHtml(item.pageName) +
-        ")</li>";
+        ")" +
+        phase4Note +
+        "</li>";
     });
     listHtml += "</ul>";
+
+    const supportedNames = Schema.XRTOOLKIT_CONFIG.supportedElementTypes
+      .concat(["page"])
+      .map(function (t) { return "<code>" + Schema.escapeHtml(t) + "</code>"; })
+      .join(", ");
 
     wrap.innerHTML =
       '<div class="sjs-ed-xr-modal-note">' +
       Icons.ui("warning") +
       "<span>This survey contains <strong>" +
       unsupportedList.length +
-      "</strong> element(s) not implemented in <strong>XRToolkit Support</strong> mode (only <code>rating</code>, <code>matrix</code>, <code>panel</code>, and <code>page</code> are supported):</span></div>" +
+      "</strong> element(s) without VR-UI support in <strong>XRToolkit Support</strong> mode (supported: " +
+      supportedNames +
+      "):</span></div>" +
       listHtml +
       '<p class="sjs-ed-help-text">Exporting keeps your JSON unchanged. You can export as-is or cancel to convert/remove unsupported questions first.</p>';
 
@@ -5561,7 +5615,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         html += "</div></td>";
         cols.forEach(function (col) {
           if (type === "matrix") {
-            html += '<td class="sjs-ed-mcell-td"><span class="sjs-ed-ind-radio"></span></td>';
+            const indCls = el.cellType === "checkbox" ? "sjs-ed-ind-check" : "sjs-ed-ind-radio";
+            html += '<td class="sjs-ed-mcell-td"><span class="' + indCls + '"></span></td>';
           } else {
             html += '<td><span class="sjs-ed-cell-mock">' + Schema.escapeHtml(col.cellType === "default" ? el.cellType || "dropdown" : col.cellType) + "</span></td>";
           }
@@ -5644,7 +5699,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         ? el.rateValues.map(function (v) { return getLocText(v, "text") || v.text || v.value; })
         : [];
       if (values.length === 0) {
-        for (let v = min; v <= max && values.length < 20; v += step) values.push(v);
+        for (let v = min; v <= max && values.length < 51; v += step) values.push(v);
       }
 
       const minInput =
@@ -5734,7 +5789,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const badges = [];
     const type = el.getType ? el.getType() : "text";
     if (!Schema.isElementSupportedInMode(type, State.getEditorMode())) {
-      badges.push('<span class="sjs-ed-badge xr-warn">⚠ Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ")</span>");
+      const xrMsg = Schema.isElementPhase4InXr && Schema.isElementPhase4InXr(type)
+        ? "⚠ Phase 4 / No VR-UI yet (" + Schema.escapeHtml(type) + ")"
+        : "⚠ Unsupported in XRToolkit (" + Schema.escapeHtml(type) + ")";
+      badges.push('<span class="sjs-ed-badge xr-warn">' + xrMsg + "</span>");
     }
     if (el.visible === false) badges.push('<span class="sjs-ed-badge warn">Hidden</span>');
     if (el.readOnly) badges.push('<span class="sjs-ed-badge">Read-Only</span>');
@@ -5857,8 +5915,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         const quickPairs =
           editorMode === "xrtoolkit"
             ? [
+                ["radiogroup", "Radio Group"],
+                ["checkbox", "Checkboxes"],
+                ["dropdown", "Dropdown"],
                 ["rating", "Rating Scale"],
-                ["matrix", "Single-Select Matrix"],
+                ["matrix", "Matrix"],
+                ["imagepicker", "Image Picker"],
+                ["boolean", "Yes/No"],
                 ["panel", "Panel"]
               ]
             : [
@@ -5946,7 +6009,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           " existing element(s) are not implemented in XRToolkit (<code>" +
           unsupported.slice(0, 4).map(function (u) { return Schema.escapeHtml(u.name + ": " + u.type); }).join(", ") +
           (unsupported.length > 4 ? ", ..." : "") +
-          "</code>). Your JSON is untouched — convert them to Rating/Matrix or switch to All Features.</div>";
+          "</code>). Your JSON is untouched — convert them to an XRToolkit-supported type or switch to All Features.</div>";
         html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-xr-switch-all">Show All Features</button>';
         html += "</div>";
       }
@@ -8076,14 +8139,16 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += '<label class="sjs-ed-label">THEN Action</label>';
       html += '<select class="sjs-ed-select sjs-ed-wiz-action">';
       html += '<option value="visibleIf"' + (draft.actionType === "visibleIf" ? " selected" : "") + ">Show Element / Page (visibleIf)</option>";
-      html += '<option value="enableIf"' + (draft.actionType === "enableIf" ? " selected" : "") + ">Enable Element / Page (enableIf)</option>";
-      html += '<option value="requiredIf"' + (draft.actionType === "requiredIf" ? " selected" : "") + ">Make Element Required (requiredIf)</option>";
-      html += '<option value="resetValueIf"' + (draft.actionType === "resetValueIf" ? " selected" : "") + ">Reset Element Value (resetValueIf)</option>";
-      html += '<option value="setvaluetrigger"' + (draft.actionType === "setvaluetrigger" ? " selected" : "") + ">Trigger: Set Question Value</option>";
-      html += '<option value="copyvaluetrigger"' + (draft.actionType === "copyvaluetrigger" ? " selected" : "") + ">Trigger: Copy Value From Question</option>";
-      html += '<option value="skiptrigger"' + (draft.actionType === "skiptrigger" ? " selected" : "") + ">Trigger: Skip To Question</option>";
-      html += '<option value="completetrigger"' + (draft.actionType === "completetrigger" ? " selected" : "") + ">Trigger: Complete Survey</option>";
-      html += '<option value="runexpressiontrigger"' + (draft.actionType === "runexpressiontrigger" ? " selected" : "") + ">Trigger: Run Expression</option>";
+      if (State.getEditorMode() !== "xrtoolkit") {
+        html += '<option value="enableIf"' + (draft.actionType === "enableIf" ? " selected" : "") + ">Enable Element / Page (enableIf)</option>";
+        html += '<option value="requiredIf"' + (draft.actionType === "requiredIf" ? " selected" : "") + ">Make Element Required (requiredIf)</option>";
+        html += '<option value="resetValueIf"' + (draft.actionType === "resetValueIf" ? " selected" : "") + ">Reset Element Value (resetValueIf)</option>";
+        html += '<option value="setvaluetrigger"' + (draft.actionType === "setvaluetrigger" ? " selected" : "") + ">Trigger: Set Question Value</option>";
+        html += '<option value="copyvaluetrigger"' + (draft.actionType === "copyvaluetrigger" ? " selected" : "") + ">Trigger: Copy Value From Question</option>";
+        html += '<option value="skiptrigger"' + (draft.actionType === "skiptrigger" ? " selected" : "") + ">Trigger: Skip To Question</option>";
+        html += '<option value="completetrigger"' + (draft.actionType === "completetrigger" ? " selected" : "") + ">Trigger: Complete Survey</option>";
+        html += '<option value="runexpressiontrigger"' + (draft.actionType === "runexpressiontrigger" ? " selected" : "") + ">Trigger: Run Expression</option>";
+      }
       html += "</select></div>";
 
       if (draft.actionType !== "completetrigger") {
@@ -8509,11 +8574,18 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const survey = State.getSurvey();
     const diagCount = Schema.validateAllExpressions(survey).length;
 
+    const isXrMode = State.getEditorMode() === "xrtoolkit";
+    if (isXrMode && (subView === "calculated" || subView === "triggers")) {
+      subView = "rules";
+    }
+
     let html = '<div class="sjs-ed-subtoolbar">';
     html += '<div class="sjs-ed-pill-group">';
     html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "rules" ? "active" : "") + '" data-lview="rules">Conditional Rules</button>';
-    html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "calculated" ? "active" : "") + '" data-lview="calculated">Calculated Values (' + (survey.calculatedValues ? survey.calculatedValues.length : 0) + ")</button>";
-    html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "triggers" ? "active" : "") + '" data-lview="triggers">Triggers (' + (survey.triggers ? survey.triggers.length : 0) + ")</button>";
+    if (!isXrMode) {
+      html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "calculated" ? "active" : "") + '" data-lview="calculated">Calculated Values (' + (survey.calculatedValues ? survey.calculatedValues.length : 0) + ")</button>";
+      html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "triggers" ? "active" : "") + '" data-lview="triggers">Triggers (' + (survey.triggers ? survey.triggers.length : 0) + ")</button>";
+    }
     html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "diagnostics" ? "active" : "") + '" data-lview="diagnostics">Diagnostics' + (diagCount > 0 ? ' <span class="sjs-ed-count-err">' + diagCount + "</span>" : "") + "</button>";
     html += "</div>";
 
@@ -8568,6 +8640,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       render();
     });
     State.on("survey:reloaded", function () { if (State.getActiveTab() === "logic") render(); });
+    State.on("mode:changed", function () { if (State.getActiveTab() === "logic") render(); });
   }
 
   SurveyEditor.Logic = {

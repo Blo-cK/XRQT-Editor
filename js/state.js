@@ -37,8 +37,8 @@
       json: createBlankSurveyJSON()
     },
     xrToolkitSample: {
-      name: "XRToolkit Playtest Survey (Rating & Matrix)",
-      description: "Uses only XRToolkit-supported elements (Pages, Panels, Rating Scale, Single-Select Matrix, Logic & Translations).",
+      name: "XRToolkit Playtest Survey (XRQT Phase 3.1)",
+      description: "Uses only XRQT-supported VR-UI templates (Single/Multiple Choice, Dropdown, Image Picker, Boolean, Rating, Matrix, Panels, visibleIf & Translations).",
       xrCompatible: true,
       json: {
         title: {
@@ -46,8 +46,8 @@
           de: "XR-Playtest-Auswertung"
         },
         description: {
-          default: "Compatible with XRToolkit (Panels, Rating Scales, Single-Select Matrices).",
-          de: "Kompatibel mit XRToolkit (Panels, Bewertungsskalen, Matrizen)."
+          default: "Compatible with XRQT (Choice, Dropdown, Image Choice, Boolean, Rating, Matrix, Panels, visibleIf).",
+          de: "Kompatibel mit XRQT (Auswahl, Dropdown, Bildauswahl, Ja/Nein, Bewertung, Matrix, Panels, visibleIf)."
         },
         showProgressBar: true,
         progressBarLocation: "top",

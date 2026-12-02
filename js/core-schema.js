@@ -128,13 +128,54 @@
     "filter"
   ];
 
-  // Central XRToolkit support configuration — add new implemented types/tabs here.
+  // Register XRQT-specific optional properties on SurveyJS Serializer (omitted from JSON when empty)
+  if (Survey && Survey.Serializer) {
+    if (!Survey.Serializer.findProperty("rating", "middleRateDescription")) {
+      Survey.Serializer.addProperty("rating", {
+        name: "middleRateDescription",
+        type: "string",
+        isLocalizable: true
+      });
+    }
+    if (!Survey.Serializer.findProperty("survey", "questionnaireId")) {
+      Survey.Serializer.addProperty("survey", {
+        name: "questionnaireId",
+        type: "string"
+      });
+    }
+  }
+
+  // Central XRQT / XRToolkit support configuration (Phase 3.1 — fully supported VR-UI templates)
   const XRTOOLKIT_CONFIG = {
-    supportedElementTypes: ["rating", "matrix", "panel"],
-    supportedConvertibleTypes: ["rating", "matrix"],
+    supportedElementTypes: [
+      "radiogroup",
+      "boolean",
+      "checkbox",
+      "tagbox",
+      "rating",
+      "matrix",
+      "dropdown",
+      "imagepicker",
+      "panel"
+    ],
+    supportedConvertibleTypes: [
+      "radiogroup",
+      "boolean",
+      "checkbox",
+      "tagbox",
+      "rating",
+      "matrix",
+      "dropdown",
+      "imagepicker"
+    ],
+    phase4ElementTypes: ["text", "comment"],
     defaultQuestionType: "rating",
     supportedTabs: ["designer", "preview", "logic", "json", "translation"]
   };
+
+  function isElementPhase4InXr(type) {
+    return XRTOOLKIT_CONFIG.phase4ElementTypes.indexOf(type) !== -1;
+  }
 
   function isElementSupportedInMode(type, editorMode) {
     if (editorMode !== "xrtoolkit") return true;
@@ -210,6 +251,7 @@
 
     if (
       name === "name" ||
+      name === "questionnaireId" ||
       name === "title" ||
       name === "description" ||
       name === "placeholder" ||
@@ -347,6 +389,7 @@
       name.indexOf("rate") === 0 ||
       name === "autoGenerate" ||
       name === "minRateDescription" ||
+      name === "middleRateDescription" ||
       name === "maxRateDescription" ||
       name === "displayRateDescriptionsAsExtremeItems" ||
       name === "scaleColorMode" ||
@@ -1007,6 +1050,7 @@
     XRTOOLKIT_CONFIG: XRTOOLKIT_CONFIG,
     CATEGORY_ORDER: CATEGORY_ORDER,
     isElementSupportedInMode: isElementSupportedInMode,
+    isElementPhase4InXr: isElementPhase4InXr,
     isTabSupportedInMode: isTabSupportedInMode,
     getConvertibleTypesForMode: getConvertibleTypesForMode,
     findUnsupportedXrElements: findUnsupportedXrElements,
