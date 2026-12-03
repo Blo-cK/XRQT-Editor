@@ -349,7 +349,7 @@
 
   function getSurveyJSON() {
     if (!survey) return createBlankSurveyJSON();
-    return survey.toJSON();
+    return Schema.normalizeSurveyJSON(survey.toJSON());
   }
 
   function getThemeJSON() {
@@ -422,6 +422,7 @@
 
   function buildSurveyModel(json) {
     const safeJson = json && typeof json === "object" ? deepClone(json) : createBlankSurveyJSON();
+    Schema.normalizeSurveyJSON(safeJson);
     const model = new Survey.Model();
     model.setDesignMode(true);
     model.fromJSON(safeJson);

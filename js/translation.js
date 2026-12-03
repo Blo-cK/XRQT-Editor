@@ -323,9 +323,14 @@
       const loc = inp.getAttribute("data-loc");
       if (!entry) return;
       const isMatrixColText = entry.pathLabel.indexOf(".columns[") !== -1 && entry.propName === "text";
+      const isRateValueText = entry.pathLabel.indexOf(".rateValues[") !== -1 && entry.propName === "text";
       inp.addEventListener("input", function () {
-        const nextVal = loc === "" && isMatrixColText && inp.value.trim() === "" ? Schema.EMPTY_MATRIX_COL_TEXT : inp.value;
-        entry.locStr.setLocaleText(loc, nextVal);
+        if (isRateValueText && inp.value.trim() === "") {
+          entry.locStr.setLocaleText(loc, undefined);
+        } else {
+          const nextVal = loc === "" && isMatrixColText && inp.value.trim() === "" ? Schema.EMPTY_MATRIX_COL_TEXT : inp.value;
+          entry.locStr.setLocaleText(loc, nextVal);
+        }
         const effDef = entry.locStr.getLocaleText("") || "";
         const hasDef = effDef !== "" && !(isMatrixColText && effDef === Schema.EMPTY_MATRIX_COL_TEXT);
         inp.classList.toggle("missing", !inp.value && hasDef);

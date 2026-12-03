@@ -651,6 +651,164 @@
     }
   }
 
+  function getNextRatingValue(items) {
+    const used = new Set();
+    let maxNum = null;
+    (items || []).forEach(function (it) {
+      if (!it || it.value === undefined || it.value === null) return;
+      const s = String(it.value).trim();
+      if (s !== "") used.add(s);
+      if (typeof it.value === "number" && Number.isFinite(it.value)) {
+        maxNum = maxNum === null ? it.value : Math.max(maxNum, it.value);
+      }
+    });
+    let n = maxNum !== null ? Math.floor(maxNum) + 1 : (items ? items.length : 0) + 1;
+    while (used.has(String(n))) {
+      n++;
+    }
+    return n;
+  }
+
+  function getFallbackRatingValue(items, idx, selfItem) {
+    const used = new Set();
+    (items || []).forEach(function (it) {
+      if (!it || it === selfItem || it.value === undefined || it.value === null) return;
+      const s = String(it.value).trim();
+      if (s !== "") used.add(s);
+    });
+    let n = (typeof idx === "number" && idx >= 0 ? idx : 0) + 1;
+    while (used.has(String(n))) {
+      n++;
+    }
+    return n;
+  }
+
+  function isCanonicalNumberString(str) {
+    if (typeof str !== "string") return false;
+    return /^-?\d+(\.\d+)?$/.test(str) && String(Number(str)) === str;
+  }
+
+  function parseNormalizedRatePrimitive(rawVal) {
+    if (typeof rawVal === "number" && Number.isFinite(rawVal)) {
+      return { valid: true, value: rawVal };
+    }
+    if (typeof rawVal === "string") {
+      const trimmed = rawVal.trim();
+      if (trimmed === "") return { valid: false };
+      return {
+        valid: true,
+        value: isCanonicalNumberString(trimmed) ? Number(trimmed) : trimmed
+      };
+    }
+    if (rawVal !== undefined && rawVal !== null) {
+      return { valid: true, value: rawVal };
+    }
+    return { valid: false };
+  }
+
+  function normalizeRateValues(rateValues) {
+    if (!Array.isArray(rateValues)) return rateValues;
+    const used = new Set();
+    rateValues.forEach(function (rawItem) {
+      const isObj = rawItem !== null && typeof rawItem === "object" && !Array.isArray(rawItem);
+      const parsed = parseNormalizedRatePrimitive(isObj ? rawItem.value : rawItem);
+      if (parsed.valid) {
+        used.add(String(parsed.value));
+      }
+    });
+
+    return rateValues.map(function (rawItem, idx) {
+      const isObj = rawItem !== null && typeof rawItem === "object" && !Array.isArray(rawItem);
+      const rawVal = isObj ? rawItem.value : rawItem;
+      const rawText = isObj ? rawItem.text : undefined;
+      const extraProps = {};
+      if (isObj) {
+        Object.keys(rawItem).forEach(function (k) {
+          if (k !== "value" && k !== "text") {
+            extraProps[k] = rawItem[k];
+          }
+        });
+      }
+
+      const parsedVal = parseNormalizedRatePrimitive(rawVal);
+      let val;
+      if (parsedVal.valid) {
+        val = parsedVal.value;
+      } else {
+        let n = idx + 1;
+        while (used.has(String(n))) {
+          n++;
+        }
+        val = n;
+        used.add(String(n));
+      }
+
+      let text;
+      if (rawText === undefined || rawText === null) {
+        text = undefined;
+      } else if (typeof rawText === "string") {
+        text = rawText.trim() === "" || rawText === String(val) ? undefined : rawText;
+      } else if (typeof rawText === "object" && !Array.isArray(rawText)) {
+        const cleanedLoc = {};
+        Object.keys(rawText).forEach(function (loc) {
+          const lv = rawText[loc];
+          if (lv === undefined || lv === null) return;
+          const ls = String(lv);
+          if (ls.trim() !== "") cleanedLoc[loc] = ls;
+        });
+        const keys = Object.keys(cleanedLoc);
+        if (keys.length === 0) {
+          text = undefined;
+        } else if (keys.length === 1 && keys[0] === "default") {
+          text = cleanedLoc.default === String(val) ? undefined : cleanedLoc.default;
+        } else {
+          text = cleanedLoc;
+        }
+      }
+
+      if (text === undefined && Object.keys(extraProps).length === 0) {
+        return val;
+      }
+      return Object.assign({ value: val }, text !== undefined ? { text: text } : {}, extraProps);
+    });
+  }
+
+  function normalizeSurveyJSON(json) {
+    if (!json || typeof json !== "object") return json;
+
+    function walkElementObj(el, inheritedCellType) {
+      if (!el || typeof el !== "object") return;
+      const effectiveType = el.type || el.cellType || inheritedCellType;
+      if ((effectiveType === "rating" || el.cellType === "rating") && Array.isArray(el.rateValues)) {
+        el.rateValues = normalizeRateValues(el.rateValues);
+      }
+      if (Array.isArray(el.elements)) {
+        el.elements.forEach(function (child) { walkElementObj(child, null); });
+      }
+      if (Array.isArray(el.templateElements)) {
+        el.templateElements.forEach(function (child) { walkElementObj(child, null); });
+      }
+      if (Array.isArray(el.detailElements)) {
+        el.detailElements.forEach(function (child) { walkElementObj(child, null); });
+      }
+      if (Array.isArray(el.columns)) {
+        el.columns.forEach(function (col) { walkElementObj(col, el.cellType || null); });
+      }
+    }
+
+    if (Array.isArray(json.elements)) {
+      json.elements.forEach(function (el) { walkElementObj(el, null); });
+    }
+    if (Array.isArray(json.pages)) {
+      json.pages.forEach(function (page) {
+        if (page && Array.isArray(page.elements)) {
+          page.elements.forEach(function (el) { walkElementObj(el, null); });
+        }
+      });
+    }
+    return json;
+  }
+
   function generateUniqueName(survey, basePrefix) {
     const used = collectAllNames(survey);
     let idx = 1;
@@ -1080,6 +1238,11 @@
     getNextMatrixColumnValue: getNextMatrixColumnValue,
     getMatrixColumnDisplayLabel: getMatrixColumnDisplayLabel,
     setMatrixColumnDisplayLabel: setMatrixColumnDisplayLabel,
+    getNextRatingValue: getNextRatingValue,
+    getFallbackRatingValue: getFallbackRatingValue,
+    isCanonicalNumberString: isCanonicalNumberString,
+    normalizeRateValues: normalizeRateValues,
+    normalizeSurveyJSON: normalizeSurveyJSON,
     getParentContainer: getParentContainer,
     findElementByName: findElementByName,
     getPageForElement: getPageForElement,

@@ -148,7 +148,10 @@
     const isMatrixCol =
       prop.type === "matrixcolumn[]" ||
       (obj && obj.getType && obj.getType() === "matrix" && prop.name === "columns");
-    const isNumericItem = isMatrixCol || prop.type === "ratingitem[]";
+    const isRatingItem =
+      prop.type === "ratingitem[]" ||
+      (obj && obj.getType && obj.getType() === "rating" && prop.name === "rateValues");
+    const isNumericItem = isMatrixCol || isRatingItem;
 
     items.forEach(function (it, idx) {
       const row = document.createElement("div");
@@ -156,12 +159,15 @@
       const val = it.value !== undefined ? String(it.value) : "";
       const txtLoc = Schema.getLocalizableString(it, "text");
       const rawTxt = txtLoc ? (txtLoc.getLocaleText("") || "") : (it.text || "");
-      const txt = isMatrixCol ? Schema.getMatrixColumnDisplayLabel(it) : rawTxt;
-      const txtPlaceholder = isMatrixCol ? "#" + (idx + 1) + " (unnamed)" : "text";
+      const txt = isMatrixCol ? Schema.getMatrixColumnDisplayLabel(it) : (isRatingItem && rawTxt.trim() === "" ? "" : rawTxt);
+      const valPlaceholder = isRatingItem ? "value (e.g. 1)" : "value";
+      const valTitle = isRatingItem ? ' title="Stored value (e.g. 1, 2, 3)"' : "";
+      const txtPlaceholder = isMatrixCol ? "#" + (idx + 1) + " (unnamed)" : (isRatingItem ? "label (optional)" : "text");
+      const txtTitle = isRatingItem ? ' title="Optional display text (leave blank to show value)"' : "";
 
       row.innerHTML =
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="value">' +
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-txt" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '">' +
+        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(valPlaceholder) + '"' + valTitle + ">" +
+        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-txt" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '"' + txtTitle + ">" +
         (isImage ? '<input type="text" class="sjs-ed-input sjs-ed-pg-it-img" value="' + Schema.escapeHtml(it.imageLink || "") + '" placeholder="imageLink">' : "") +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-vis ' + (it.visibleIf ? "active" : "") + '" title="Item visibleIf">' + Icons.ui("wand") + "</button>" +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-del" title="Remove">' + Icons.ui("trash") + "</button>";
@@ -173,21 +179,50 @@
       valIn.addEventListener("input", function () {
         const rawV = valIn.value;
         const trimmed = rawV.trim();
-        it.value = isNumericItem && /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : rawV;
+        if (isRatingItem) {
+          if (trimmed === "") return;
+          it.value = Schema.isCanonicalNumberString(trimmed) ? Number(trimmed) : trimmed;
+        } else {
+          it.value = isNumericItem && /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : rawV;
+        }
         State.scheduleDebouncedCommit("Edit " + prop.name + " value");
       });
-      valIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      valIn.addEventListener("blur", function () {
+        if (isRatingItem) {
+          if (valIn.value.trim() === "") {
+            const fallback = Schema.getFallbackRatingValue(obj[prop.name], idx, it);
+            it.value = fallback;
+            valIn.value = String(fallback);
+            State.commitChange("Edit " + prop.name + " value");
+            return;
+          }
+          if (valIn.value !== valIn.value.trim()) {
+            valIn.value = String(it.value);
+          }
+        }
+        State.flushDebouncedCommit();
+      });
 
       txtIn.addEventListener("input", function () {
         if (isMatrixCol) {
           Schema.setMatrixColumnDisplayLabel(it, txtIn.value, idx);
+        } else if (isRatingItem) {
+          const nextTxt = txtIn.value.trim() === "" ? undefined : txtIn.value;
+          if (txtLoc) txtLoc.setLocaleText("", nextTxt);
+          else it.text = nextTxt;
         } else {
-          if (txtLoc) txtLoc.setLocaleText("", txtIn.value);
-          else it.text = txtIn.value;
+          const nextTxt = txtIn.value === "" ? undefined : txtIn.value;
+          if (txtLoc) txtLoc.setLocaleText("", nextTxt);
+          else it.text = nextTxt;
         }
         State.scheduleDebouncedCommit("Edit " + prop.name + " text");
       });
-      txtIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      txtIn.addEventListener("blur", function () {
+        if (isRatingItem && txtIn.value.trim() === "" && txtIn.value !== "") {
+          txtIn.value = "";
+        }
+        State.flushDebouncedCommit();
+      });
 
       if (imgIn) {
         imgIn.addEventListener("change", function () {
@@ -226,7 +261,9 @@
       const clsName = prop.className || "itemvalue";
       const initProps = isMatrixCol
         ? { value: Schema.getNextMatrixColumnValue(obj[prop.name]), text: Schema.EMPTY_MATRIX_COL_TEXT }
-        : { value: "item" + nextN, text: "Item " + nextN };
+        : isRatingItem
+          ? { value: Schema.getNextRatingValue(obj[prop.name]) }
+          : { value: "item" + nextN, text: "Item " + nextN };
       if (isImage) {
         initProps.text = "Option " + nextN;
         initProps.imageLink = Schema.makePlaceholderImageDataUri("Option " + nextN, "#0ea5e9");
@@ -246,7 +283,7 @@
         Modals.openFastEntryModal(obj[prop.name] || [], function (parsed) {
           obj[prop.name] = parsed;
           State.commitChange("Bulk Edit " + prop.name);
-        });
+        }, { isMatrixCol: isMatrixCol, isRatingItem: isRatingItem });
       });
       actRow.appendChild(fastBtn);
     }

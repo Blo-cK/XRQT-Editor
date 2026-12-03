@@ -423,27 +423,42 @@
     });
   }
 
-  function openFastEntryModal(items, onApply) {
+  function openFastEntryModal(items, onApply, opts) {
+    opts = opts || {};
+    const isMatrixCol = Boolean(opts.isMatrixCol);
+    const isRatingItem = Boolean(opts.isRatingItem);
+
     const lines = (items || []).map(function (it) {
       const val = it.value !== undefined ? String(it.value) : "";
       const locTxt = Schema.getLocalizableString(it, "text");
       const rawTxt = locTxt ? (locTxt.getLocaleText("") || "") : (it.text !== undefined ? String(it.text) : "");
-      if (rawTxt === Schema.EMPTY_MATRIX_COL_TEXT) {
+      if (isMatrixCol && rawTxt === Schema.EMPTY_MATRIX_COL_TEXT) {
         return val + "|";
+      }
+      if (isRatingItem) {
+        const cleanTxt = rawTxt.trim();
+        return cleanTxt && cleanTxt !== val ? val + "|" + cleanTxt : val;
       }
       const txt = rawTxt && rawTxt !== val ? rawTxt : "";
       return txt ? val + "|" + txt : val;
     });
 
+    const helpHtml = isRatingItem
+      ? '<p class="sjs-ed-help-text">Enter one rating item per line. Use <code>value|Display Label</code> (e.g. <code>1|Min+</code>), or enter a plain <code>value</code> (e.g. <code>2</code>) for an unlabeled step.</p>'
+      : '<p class="sjs-ed-help-text">Enter one choice per line. Use <code>value|Display Text</code> to separate the stored value from the display label, or enter plain text for both.</p>';
+    const placeholderAttr = isRatingItem
+      ? "1|Min+&#10;2&#10;3&#10;4&#10;5|Max"
+      : "choice1|First Choice&#10;choice2|Second Choice";
+
     const wrap = document.createElement("div");
     wrap.innerHTML =
-      '<p class="sjs-ed-help-text">Enter one choice per line. Use <code>value|Display Text</code> to separate the stored value from the display label, or enter plain text for both.</p>' +
-      '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-fast-entry" rows="10" placeholder="choice1|First Choice&#10;choice2|Second Choice">' +
+      helpHtml +
+      '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-fast-entry" rows="10" placeholder="' + placeholderAttr + '">' +
       Schema.escapeHtml(lines.join("\n")) +
       "</textarea>";
 
     openModal({
-      title: "Fast Entry — Bulk Edit Choices",
+      title: isRatingItem ? "Fast Entry — Bulk Edit Rate Values" : "Fast Entry — Bulk Edit Choices",
       sizeClass: "sjs-ed-modal-md",
       bodyEl: wrap,
       buttons: [
@@ -457,18 +472,34 @@
               .split(/\r?\n/)
               .map(function (line) { return line.trim(); })
               .filter(Boolean)
-              .map(function (line) {
+              .map(function (line, lineIdx) {
                 const pipeIdx = line.indexOf("|");
-                if (pipeIdx === -1) return { value: line, text: line };
+                if (pipeIdx === -1) {
+                  if (isRatingItem) {
+                    return Schema.isCanonicalNumberString(line) ? Number(line) : line;
+                  }
+                  return { value: line, text: line };
+                }
                 const vRaw = line.slice(0, pipeIdx).trim();
                 const tTrim = line.slice(pipeIdx + 1).trim();
-                const vParsed = /^-?\d+(\.\d+)?$/.test(vRaw) ? Number(vRaw) : vRaw;
-                if (tTrim === "") {
-                  return { value: vParsed || "", text: Schema.EMPTY_MATRIX_COL_TEXT };
+                const hasVal = vRaw !== "";
+                const vParsed = Schema.isCanonicalNumberString(vRaw) ? Number(vRaw) : vRaw;
+                if (isRatingItem) {
+                  const finalVal = hasVal ? vParsed : (lineIdx + 1);
+                  const rawLabel = line.slice(pipeIdx + 1);
+                  if (tTrim === "" || rawLabel === String(finalVal)) {
+                    return finalVal;
+                  }
+                  return { value: finalVal, text: rawLabel };
                 }
-                return { value: vParsed || tTrim, text: tTrim };
+                if (tTrim === "") {
+                  return isMatrixCol
+                    ? { value: hasVal ? vParsed : "", text: Schema.EMPTY_MATRIX_COL_TEXT }
+                    : { value: hasVal ? vParsed : "" };
+                }
+                return { value: hasVal ? vParsed : tTrim, text: tTrim };
               });
-            onApply(parsed);
+            onApply(isRatingItem ? Schema.normalizeRateValues(parsed) : parsed);
           }
         }
       ]

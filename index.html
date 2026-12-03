@@ -3390,6 +3390,164 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     }
   }
 
+  function getNextRatingValue(items) {
+    const used = new Set();
+    let maxNum = null;
+    (items || []).forEach(function (it) {
+      if (!it || it.value === undefined || it.value === null) return;
+      const s = String(it.value).trim();
+      if (s !== "") used.add(s);
+      if (typeof it.value === "number" && Number.isFinite(it.value)) {
+        maxNum = maxNum === null ? it.value : Math.max(maxNum, it.value);
+      }
+    });
+    let n = maxNum !== null ? Math.floor(maxNum) + 1 : (items ? items.length : 0) + 1;
+    while (used.has(String(n))) {
+      n++;
+    }
+    return n;
+  }
+
+  function getFallbackRatingValue(items, idx, selfItem) {
+    const used = new Set();
+    (items || []).forEach(function (it) {
+      if (!it || it === selfItem || it.value === undefined || it.value === null) return;
+      const s = String(it.value).trim();
+      if (s !== "") used.add(s);
+    });
+    let n = (typeof idx === "number" && idx >= 0 ? idx : 0) + 1;
+    while (used.has(String(n))) {
+      n++;
+    }
+    return n;
+  }
+
+  function isCanonicalNumberString(str) {
+    if (typeof str !== "string") return false;
+    return /^-?\d+(\.\d+)?$/.test(str) && String(Number(str)) === str;
+  }
+
+  function parseNormalizedRatePrimitive(rawVal) {
+    if (typeof rawVal === "number" && Number.isFinite(rawVal)) {
+      return { valid: true, value: rawVal };
+    }
+    if (typeof rawVal === "string") {
+      const trimmed = rawVal.trim();
+      if (trimmed === "") return { valid: false };
+      return {
+        valid: true,
+        value: isCanonicalNumberString(trimmed) ? Number(trimmed) : trimmed
+      };
+    }
+    if (rawVal !== undefined && rawVal !== null) {
+      return { valid: true, value: rawVal };
+    }
+    return { valid: false };
+  }
+
+  function normalizeRateValues(rateValues) {
+    if (!Array.isArray(rateValues)) return rateValues;
+    const used = new Set();
+    rateValues.forEach(function (rawItem) {
+      const isObj = rawItem !== null && typeof rawItem === "object" && !Array.isArray(rawItem);
+      const parsed = parseNormalizedRatePrimitive(isObj ? rawItem.value : rawItem);
+      if (parsed.valid) {
+        used.add(String(parsed.value));
+      }
+    });
+
+    return rateValues.map(function (rawItem, idx) {
+      const isObj = rawItem !== null && typeof rawItem === "object" && !Array.isArray(rawItem);
+      const rawVal = isObj ? rawItem.value : rawItem;
+      const rawText = isObj ? rawItem.text : undefined;
+      const extraProps = {};
+      if (isObj) {
+        Object.keys(rawItem).forEach(function (k) {
+          if (k !== "value" && k !== "text") {
+            extraProps[k] = rawItem[k];
+          }
+        });
+      }
+
+      const parsedVal = parseNormalizedRatePrimitive(rawVal);
+      let val;
+      if (parsedVal.valid) {
+        val = parsedVal.value;
+      } else {
+        let n = idx + 1;
+        while (used.has(String(n))) {
+          n++;
+        }
+        val = n;
+        used.add(String(n));
+      }
+
+      let text;
+      if (rawText === undefined || rawText === null) {
+        text = undefined;
+      } else if (typeof rawText === "string") {
+        text = rawText.trim() === "" || rawText === String(val) ? undefined : rawText;
+      } else if (typeof rawText === "object" && !Array.isArray(rawText)) {
+        const cleanedLoc = {};
+        Object.keys(rawText).forEach(function (loc) {
+          const lv = rawText[loc];
+          if (lv === undefined || lv === null) return;
+          const ls = String(lv);
+          if (ls.trim() !== "") cleanedLoc[loc] = ls;
+        });
+        const keys = Object.keys(cleanedLoc);
+        if (keys.length === 0) {
+          text = undefined;
+        } else if (keys.length === 1 && keys[0] === "default") {
+          text = cleanedLoc.default === String(val) ? undefined : cleanedLoc.default;
+        } else {
+          text = cleanedLoc;
+        }
+      }
+
+      if (text === undefined && Object.keys(extraProps).length === 0) {
+        return val;
+      }
+      return Object.assign({ value: val }, text !== undefined ? { text: text } : {}, extraProps);
+    });
+  }
+
+  function normalizeSurveyJSON(json) {
+    if (!json || typeof json !== "object") return json;
+
+    function walkElementObj(el, inheritedCellType) {
+      if (!el || typeof el !== "object") return;
+      const effectiveType = el.type || el.cellType || inheritedCellType;
+      if ((effectiveType === "rating" || el.cellType === "rating") && Array.isArray(el.rateValues)) {
+        el.rateValues = normalizeRateValues(el.rateValues);
+      }
+      if (Array.isArray(el.elements)) {
+        el.elements.forEach(function (child) { walkElementObj(child, null); });
+      }
+      if (Array.isArray(el.templateElements)) {
+        el.templateElements.forEach(function (child) { walkElementObj(child, null); });
+      }
+      if (Array.isArray(el.detailElements)) {
+        el.detailElements.forEach(function (child) { walkElementObj(child, null); });
+      }
+      if (Array.isArray(el.columns)) {
+        el.columns.forEach(function (col) { walkElementObj(col, el.cellType || null); });
+      }
+    }
+
+    if (Array.isArray(json.elements)) {
+      json.elements.forEach(function (el) { walkElementObj(el, null); });
+    }
+    if (Array.isArray(json.pages)) {
+      json.pages.forEach(function (page) {
+        if (page && Array.isArray(page.elements)) {
+          page.elements.forEach(function (el) { walkElementObj(el, null); });
+        }
+      });
+    }
+    return json;
+  }
+
   function generateUniqueName(survey, basePrefix) {
     const used = collectAllNames(survey);
     let idx = 1;
@@ -3819,6 +3977,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     getNextMatrixColumnValue: getNextMatrixColumnValue,
     getMatrixColumnDisplayLabel: getMatrixColumnDisplayLabel,
     setMatrixColumnDisplayLabel: setMatrixColumnDisplayLabel,
+    getNextRatingValue: getNextRatingValue,
+    getFallbackRatingValue: getFallbackRatingValue,
+    isCanonicalNumberString: isCanonicalNumberString,
+    normalizeRateValues: normalizeRateValues,
+    normalizeSurveyJSON: normalizeSurveyJSON,
     getParentContainer: getParentContainer,
     findElementByName: findElementByName,
     getPageForElement: getPageForElement,
@@ -3835,7 +3998,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     collectLocalizableEntries: collectLocalizableEntries
   };
 })(window);
-
   </script>
   <script data-source="js/state.js">
 (function (global) {
@@ -4189,7 +4351,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function getSurveyJSON() {
     if (!survey) return createBlankSurveyJSON();
-    return survey.toJSON();
+    return Schema.normalizeSurveyJSON(survey.toJSON());
   }
 
   function getThemeJSON() {
@@ -4262,6 +4424,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function buildSurveyModel(json) {
     const safeJson = json && typeof json === "object" ? deepClone(json) : createBlankSurveyJSON();
+    Schema.normalizeSurveyJSON(safeJson);
     const model = new Survey.Model();
     model.setDesignMode(true);
     model.fromJSON(safeJson);
@@ -4528,7 +4691,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     pickLocalFile: pickLocalFile
   };
 })(window);
-
   </script>
   <script data-source="js/modals.js">
 (function (global) {
@@ -4956,27 +5118,42 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     });
   }
 
-  function openFastEntryModal(items, onApply) {
+  function openFastEntryModal(items, onApply, opts) {
+    opts = opts || {};
+    const isMatrixCol = Boolean(opts.isMatrixCol);
+    const isRatingItem = Boolean(opts.isRatingItem);
+
     const lines = (items || []).map(function (it) {
       const val = it.value !== undefined ? String(it.value) : "";
       const locTxt = Schema.getLocalizableString(it, "text");
       const rawTxt = locTxt ? (locTxt.getLocaleText("") || "") : (it.text !== undefined ? String(it.text) : "");
-      if (rawTxt === Schema.EMPTY_MATRIX_COL_TEXT) {
+      if (isMatrixCol && rawTxt === Schema.EMPTY_MATRIX_COL_TEXT) {
         return val + "|";
+      }
+      if (isRatingItem) {
+        const cleanTxt = rawTxt.trim();
+        return cleanTxt && cleanTxt !== val ? val + "|" + cleanTxt : val;
       }
       const txt = rawTxt && rawTxt !== val ? rawTxt : "";
       return txt ? val + "|" + txt : val;
     });
 
+    const helpHtml = isRatingItem
+      ? '<p class="sjs-ed-help-text">Enter one rating item per line. Use <code>value|Display Label</code> (e.g. <code>1|Min+</code>), or enter a plain <code>value</code> (e.g. <code>2</code>) for an unlabeled step.</p>'
+      : '<p class="sjs-ed-help-text">Enter one choice per line. Use <code>value|Display Text</code> to separate the stored value from the display label, or enter plain text for both.</p>';
+    const placeholderAttr = isRatingItem
+      ? "1|Min+&#10;2&#10;3&#10;4&#10;5|Max"
+      : "choice1|First Choice&#10;choice2|Second Choice";
+
     const wrap = document.createElement("div");
     wrap.innerHTML =
-      '<p class="sjs-ed-help-text">Enter one choice per line. Use <code>value|Display Text</code> to separate the stored value from the display label, or enter plain text for both.</p>' +
-      '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-fast-entry" rows="10" placeholder="choice1|First Choice&#10;choice2|Second Choice">' +
+      helpHtml +
+      '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-fast-entry" rows="10" placeholder="' + placeholderAttr + '">' +
       Schema.escapeHtml(lines.join("\n")) +
       "</textarea>";
 
     openModal({
-      title: "Fast Entry — Bulk Edit Choices",
+      title: isRatingItem ? "Fast Entry — Bulk Edit Rate Values" : "Fast Entry — Bulk Edit Choices",
       sizeClass: "sjs-ed-modal-md",
       bodyEl: wrap,
       buttons: [
@@ -4990,18 +5167,34 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
               .split(/\r?\n/)
               .map(function (line) { return line.trim(); })
               .filter(Boolean)
-              .map(function (line) {
+              .map(function (line, lineIdx) {
                 const pipeIdx = line.indexOf("|");
-                if (pipeIdx === -1) return { value: line, text: line };
+                if (pipeIdx === -1) {
+                  if (isRatingItem) {
+                    return Schema.isCanonicalNumberString(line) ? Number(line) : line;
+                  }
+                  return { value: line, text: line };
+                }
                 const vRaw = line.slice(0, pipeIdx).trim();
                 const tTrim = line.slice(pipeIdx + 1).trim();
-                const vParsed = /^-?\d+(\.\d+)?$/.test(vRaw) ? Number(vRaw) : vRaw;
-                if (tTrim === "") {
-                  return { value: vParsed || "", text: Schema.EMPTY_MATRIX_COL_TEXT };
+                const hasVal = vRaw !== "";
+                const vParsed = Schema.isCanonicalNumberString(vRaw) ? Number(vRaw) : vRaw;
+                if (isRatingItem) {
+                  const finalVal = hasVal ? vParsed : (lineIdx + 1);
+                  const rawLabel = line.slice(pipeIdx + 1);
+                  if (tTrim === "" || rawLabel === String(finalVal)) {
+                    return finalVal;
+                  }
+                  return { value: finalVal, text: rawLabel };
                 }
-                return { value: vParsed || tTrim, text: tTrim };
+                if (tTrim === "") {
+                  return isMatrixCol
+                    ? { value: hasVal ? vParsed : "", text: Schema.EMPTY_MATRIX_COL_TEXT }
+                    : { value: hasVal ? vParsed : "" };
+                }
+                return { value: hasVal ? vParsed : tTrim, text: tTrim };
               });
-            onApply(parsed);
+            onApply(isRatingItem ? Schema.normalizeRateValues(parsed) : parsed);
           }
         }
       ]
@@ -5103,7 +5296,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     EXPR_OPERATORS: EXPR_OPERATORS
   };
 })(window);
-
   </script>
   <script data-source="js/toolbox.js">
 (function (global) {
@@ -6993,7 +7185,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const isMatrixCol =
       prop.type === "matrixcolumn[]" ||
       (obj && obj.getType && obj.getType() === "matrix" && prop.name === "columns");
-    const isNumericItem = isMatrixCol || prop.type === "ratingitem[]";
+    const isRatingItem =
+      prop.type === "ratingitem[]" ||
+      (obj && obj.getType && obj.getType() === "rating" && prop.name === "rateValues");
+    const isNumericItem = isMatrixCol || isRatingItem;
 
     items.forEach(function (it, idx) {
       const row = document.createElement("div");
@@ -7001,12 +7196,15 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const val = it.value !== undefined ? String(it.value) : "";
       const txtLoc = Schema.getLocalizableString(it, "text");
       const rawTxt = txtLoc ? (txtLoc.getLocaleText("") || "") : (it.text || "");
-      const txt = isMatrixCol ? Schema.getMatrixColumnDisplayLabel(it) : rawTxt;
-      const txtPlaceholder = isMatrixCol ? "#" + (idx + 1) + " (unnamed)" : "text";
+      const txt = isMatrixCol ? Schema.getMatrixColumnDisplayLabel(it) : (isRatingItem && rawTxt.trim() === "" ? "" : rawTxt);
+      const valPlaceholder = isRatingItem ? "value (e.g. 1)" : "value";
+      const valTitle = isRatingItem ? ' title="Stored value (e.g. 1, 2, 3)"' : "";
+      const txtPlaceholder = isMatrixCol ? "#" + (idx + 1) + " (unnamed)" : (isRatingItem ? "label (optional)" : "text");
+      const txtTitle = isRatingItem ? ' title="Optional display text (leave blank to show value)"' : "";
 
       row.innerHTML =
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="value">' +
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-txt" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '">' +
+        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(valPlaceholder) + '"' + valTitle + ">" +
+        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-txt" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '"' + txtTitle + ">" +
         (isImage ? '<input type="text" class="sjs-ed-input sjs-ed-pg-it-img" value="' + Schema.escapeHtml(it.imageLink || "") + '" placeholder="imageLink">' : "") +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-vis ' + (it.visibleIf ? "active" : "") + '" title="Item visibleIf">' + Icons.ui("wand") + "</button>" +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-del" title="Remove">' + Icons.ui("trash") + "</button>";
@@ -7018,21 +7216,50 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       valIn.addEventListener("input", function () {
         const rawV = valIn.value;
         const trimmed = rawV.trim();
-        it.value = isNumericItem && /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : rawV;
+        if (isRatingItem) {
+          if (trimmed === "") return;
+          it.value = Schema.isCanonicalNumberString(trimmed) ? Number(trimmed) : trimmed;
+        } else {
+          it.value = isNumericItem && /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : rawV;
+        }
         State.scheduleDebouncedCommit("Edit " + prop.name + " value");
       });
-      valIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      valIn.addEventListener("blur", function () {
+        if (isRatingItem) {
+          if (valIn.value.trim() === "") {
+            const fallback = Schema.getFallbackRatingValue(obj[prop.name], idx, it);
+            it.value = fallback;
+            valIn.value = String(fallback);
+            State.commitChange("Edit " + prop.name + " value");
+            return;
+          }
+          if (valIn.value !== valIn.value.trim()) {
+            valIn.value = String(it.value);
+          }
+        }
+        State.flushDebouncedCommit();
+      });
 
       txtIn.addEventListener("input", function () {
         if (isMatrixCol) {
           Schema.setMatrixColumnDisplayLabel(it, txtIn.value, idx);
+        } else if (isRatingItem) {
+          const nextTxt = txtIn.value.trim() === "" ? undefined : txtIn.value;
+          if (txtLoc) txtLoc.setLocaleText("", nextTxt);
+          else it.text = nextTxt;
         } else {
-          if (txtLoc) txtLoc.setLocaleText("", txtIn.value);
-          else it.text = txtIn.value;
+          const nextTxt = txtIn.value === "" ? undefined : txtIn.value;
+          if (txtLoc) txtLoc.setLocaleText("", nextTxt);
+          else it.text = nextTxt;
         }
         State.scheduleDebouncedCommit("Edit " + prop.name + " text");
       });
-      txtIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
+      txtIn.addEventListener("blur", function () {
+        if (isRatingItem && txtIn.value.trim() === "" && txtIn.value !== "") {
+          txtIn.value = "";
+        }
+        State.flushDebouncedCommit();
+      });
 
       if (imgIn) {
         imgIn.addEventListener("change", function () {
@@ -7071,7 +7298,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const clsName = prop.className || "itemvalue";
       const initProps = isMatrixCol
         ? { value: Schema.getNextMatrixColumnValue(obj[prop.name]), text: Schema.EMPTY_MATRIX_COL_TEXT }
-        : { value: "item" + nextN, text: "Item " + nextN };
+        : isRatingItem
+          ? { value: Schema.getNextRatingValue(obj[prop.name]) }
+          : { value: "item" + nextN, text: "Item " + nextN };
       if (isImage) {
         initProps.text = "Option " + nextN;
         initProps.imageLink = Schema.makePlaceholderImageDataUri("Option " + nextN, "#0ea5e9");
@@ -7091,7 +7320,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         Modals.openFastEntryModal(obj[prop.name] || [], function (parsed) {
           obj[prop.name] = parsed;
           State.commitChange("Bulk Edit " + prop.name);
-        });
+        }, { isMatrixCol: isMatrixCol, isRatingItem: isRatingItem });
       });
       actRow.appendChild(fastBtn);
     }
@@ -7805,7 +8034,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     render: render
   };
 })(window);
-
   </script>
   <script data-source="js/preview.js">
 (function (global) {
@@ -9001,9 +9229,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
     rootEl.querySelector(".sjs-ed-json-export").addEventListener("click", function () {
       const check = validateRawJson(ta.value);
-      const out = check.parsed ? JSON.stringify(check.parsed, null, 2) : ta.value;
+      const normalized = check.parsed ? Schema.normalizeSurveyJSON(check.parsed) : null;
+      const out = normalized ? JSON.stringify(normalized, null, 2) : ta.value;
       if (SurveyEditor.App && typeof SurveyEditor.App.requestSurveyExport === "function") {
-        SurveyEditor.App.requestSurveyExport(out, "survey.json", check.parsed);
+        SurveyEditor.App.requestSurveyExport(out, "survey.json", normalized);
       } else {
         State.downloadTextFile("survey.json", out, "application/json;charset=utf-8");
       }
@@ -9055,7 +9284,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     }
   };
 })(window);
-
   </script>
   <script data-source="js/translation.js">
 (function (global) {
@@ -9383,9 +9611,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const loc = inp.getAttribute("data-loc");
       if (!entry) return;
       const isMatrixColText = entry.pathLabel.indexOf(".columns[") !== -1 && entry.propName === "text";
+      const isRateValueText = entry.pathLabel.indexOf(".rateValues[") !== -1 && entry.propName === "text";
       inp.addEventListener("input", function () {
-        const nextVal = loc === "" && isMatrixColText && inp.value.trim() === "" ? Schema.EMPTY_MATRIX_COL_TEXT : inp.value;
-        entry.locStr.setLocaleText(loc, nextVal);
+        if (isRateValueText && inp.value.trim() === "") {
+          entry.locStr.setLocaleText(loc, undefined);
+        } else {
+          const nextVal = loc === "" && isMatrixColText && inp.value.trim() === "" ? Schema.EMPTY_MATRIX_COL_TEXT : inp.value;
+          entry.locStr.setLocaleText(loc, nextVal);
+        }
         const effDef = entry.locStr.getLocaleText("") || "";
         const hasDef = effDef !== "" && !(isMatrixColText && effDef === Schema.EMPTY_MATRIX_COL_TEXT);
         inp.classList.toggle("missing", !inp.value && hasDef);
@@ -9449,7 +9682,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     }
   };
 })(window);
-
   </script>
   <script data-source="js/theme-editor.js">
 (function (global) {

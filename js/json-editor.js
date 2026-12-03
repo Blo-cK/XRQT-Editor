@@ -288,9 +288,10 @@
 
     rootEl.querySelector(".sjs-ed-json-export").addEventListener("click", function () {
       const check = validateRawJson(ta.value);
-      const out = check.parsed ? JSON.stringify(check.parsed, null, 2) : ta.value;
+      const normalized = check.parsed ? Schema.normalizeSurveyJSON(check.parsed) : null;
+      const out = normalized ? JSON.stringify(normalized, null, 2) : ta.value;
       if (SurveyEditor.App && typeof SurveyEditor.App.requestSurveyExport === "function") {
-        SurveyEditor.App.requestSurveyExport(out, "survey.json", check.parsed);
+        SurveyEditor.App.requestSurveyExport(out, "survey.json", normalized);
       } else {
         State.downloadTextFile("survey.json", out, "application/json;charset=utf-8");
       }
