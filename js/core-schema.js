@@ -128,23 +128,6 @@
     "filter"
   ];
 
-  // Register XRQT-specific optional properties on SurveyJS Serializer (omitted from JSON when empty)
-  if (Survey && Survey.Serializer) {
-    if (!Survey.Serializer.findProperty("rating", "middleRateDescription")) {
-      Survey.Serializer.addProperty("rating", {
-        name: "middleRateDescription",
-        type: "string",
-        isLocalizable: true
-      });
-    }
-    if (!Survey.Serializer.findProperty("survey", "questionnaireId")) {
-      Survey.Serializer.addProperty("survey", {
-        name: "questionnaireId",
-        type: "string"
-      });
-    }
-  }
-
   // Central XRQT / XRToolkit support configuration (Phase 3.1 — fully supported VR-UI templates)
   const XRTOOLKIT_CONFIG = {
     supportedElementTypes: [
@@ -263,7 +246,6 @@
 
     if (
       name === "name" ||
-      name === "questionnaireId" ||
       name === "title" ||
       name === "description" ||
       name === "placeholder" ||
@@ -401,7 +383,6 @@
       name.indexOf("rate") === 0 ||
       name === "autoGenerate" ||
       name === "minRateDescription" ||
-      name === "middleRateDescription" ||
       name === "maxRateDescription" ||
       name === "displayRateDescriptionsAsExtremeItems" ||
       name === "scaleColorMode" ||
