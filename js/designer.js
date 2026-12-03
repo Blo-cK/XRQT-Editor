@@ -33,6 +33,172 @@
     }
   }
 
+  function ensureNumericRateValues(el) {
+    if (!el) return;
+    if (el.autoGenerate !== false || !Array.isArray(el.rateValues) || el.rateValues.length === 0) {
+      el.autoGenerate = false;
+      if (!Array.isArray(el.rateValues) || el.rateValues.length === 0) {
+        const min = el.rateMin !== undefined ? el.rateMin : 1;
+        const max = el.rateMax !== undefined ? el.rateMax : 5;
+        const step = el.rateStep && el.rateStep > 0 ? el.rateStep : 1;
+        const generated = [];
+        for (let v = min; v <= max && generated.length < 51; v += step) {
+          generated.push(Schema.createItemValue("ratingitem", { value: v }));
+        }
+        el.rateValues = generated;
+      }
+    }
+  }
+
+  function maybeRevertAutoGenerate(el) {
+    if (!el || el.autoGenerate !== false || !Array.isArray(el.rateValues) || el.rateValues.length === 0) {
+      return false;
+    }
+    const min = el.rateMin !== undefined ? el.rateMin : 1;
+    const max = el.rateMax !== undefined ? el.rateMax : 5;
+    const step = el.rateStep && el.rateStep > 0 ? el.rateStep : 1;
+    const expected = [];
+    for (let v = min; v <= max && expected.length < 51; v += step) {
+      expected.push(v);
+    }
+    if (expected.length !== el.rateValues.length) return false;
+
+    for (let i = 0; i < el.rateValues.length; i++) {
+      const it = el.rateValues[i];
+      if (!it || it.value !== expected[i]) return false;
+      if (it.visibleIf || it.enableIf || it.randomize === false || it.randomizeCategory) return false;
+      const locStr = Schema.getLocalizableString(it, "text");
+      if (locStr && typeof locStr.getJson === "function") {
+        const j = locStr.getJson();
+        if (typeof j === "string") {
+          if (j.trim() !== "" && j !== String(it.value)) return false;
+        } else if (j && typeof j === "object") {
+          const keys = Object.keys(j);
+          for (let k = 0; k < keys.length; k++) {
+            const valStr = j[keys[k]];
+            if (valStr !== undefined && valStr !== null && String(valStr).trim() !== "" && String(valStr) !== String(it.value)) {
+              return false;
+            }
+          }
+        }
+      } else {
+        const rawTxt = getLocText(it, "text");
+        if (rawTxt && rawTxt.trim() !== "" && rawTxt !== String(it.value)) return false;
+      }
+    }
+
+    el.autoGenerate = true;
+    return true;
+  }
+
+  // ---------- Rating label modes (External = min/neutral/max above, Internal = labels on buttons) ----------
+  // Both modes are plain standard SurveyJS "rating" JSON; the mode is derived from the JSON content.
+  // Only when the JSON is ambiguous (no labels at all) the last explicit choice of this session is used.
+  const ratingModeMemory = new Map(); // question name -> "external" | "internal"
+
+  function getRateMidIdx(count) {
+    return count >= 3 && count % 2 === 1 ? Math.floor(count / 2) : -1;
+  }
+
+  function cleanLocJson(j, itemValue) {
+    if (j === undefined || j === null) return null;
+    if (typeof j === "string") {
+      return j.trim() !== "" && (itemValue === undefined || j !== String(itemValue)) ? j : null;
+    }
+    if (typeof j === "object") {
+      const res = {};
+      Object.keys(j).forEach(function (k) {
+        const v = j[k];
+        if (v !== undefined && v !== null && String(v).trim() !== "" && (itemValue === undefined || String(v) !== String(itemValue))) {
+          res[k] = v;
+        }
+      });
+      return Object.keys(res).length > 0 ? res : null;
+    }
+    return null;
+  }
+
+  function getLocJson(obj, propName, itemValue) {
+    const locStr = Schema.getLocalizableString(obj, propName);
+    const raw = locStr && typeof locStr.getJson === "function" ? locStr.getJson() : obj[propName];
+    return cleanLocJson(raw, itemValue);
+  }
+
+  function setLocJson(obj, propName, json) {
+    const locStr = Schema.getLocalizableString(obj, propName);
+    if (locStr && typeof locStr.setJson === "function") {
+      locStr.setJson(json === null ? undefined : json);
+    } else {
+      obj[propName] = json === null ? undefined : json;
+    }
+  }
+
+  function getRateItemLabelJson(item) {
+    return item ? getLocJson(item, "text", item.value) : null;
+  }
+
+  function getRatingLabelMode(el) {
+    const hasDesc = Boolean(getLocJson(el, "minRateDescription") || getLocJson(el, "maxRateDescription"));
+    if (hasDesc) return "external";
+    const items = Array.isArray(el.rateValues) ? el.rateValues : [];
+    const midIdx = getRateMidIdx(items.length);
+    for (let i = 0; i < items.length; i++) {
+      if (i !== midIdx && getRateItemLabelJson(items[i])) return "internal";
+    }
+    // Nothing labelled, or only the neutral (middle) label: layout cannot be told from JSON alone.
+    return ratingModeMemory.get(el.name) || "external";
+  }
+
+  function switchRatingLabelMode(el, target) {
+    if (getRatingLabelMode(el) === target) return false;
+    ratingModeMemory.set(el.name, target);
+    if (target === "internal") {
+      const minJ = getLocJson(el, "minRateDescription");
+      const maxJ = getLocJson(el, "maxRateDescription");
+      if (minJ || maxJ) {
+        ensureNumericRateValues(el);
+        const items = el.rateValues || [];
+        if (minJ && items.length > 0) setLocJson(items[0], "text", minJ);
+        if (maxJ && items.length > 1) setLocJson(items[items.length - 1], "text", maxJ);
+      }
+      setLocJson(el, "minRateDescription", null);
+      setLocJson(el, "maxRateDescription", null);
+      el.rateDescriptionLocation = "leftRight";
+      el.displayRateDescriptionsAsExtremeItems = false;
+    } else {
+      const items = Array.isArray(el.rateValues) ? el.rateValues : [];
+      if (items.length > 0) {
+        const firstJ = getRateItemLabelJson(items[0]);
+        if (firstJ) {
+          setLocJson(el, "minRateDescription", firstJ);
+          setLocJson(items[0], "text", null);
+        }
+      }
+      if (items.length > 1) {
+        const last = items[items.length - 1];
+        const lastJ = getRateItemLabelJson(last);
+        if (lastJ) {
+          setLocJson(el, "maxRateDescription", lastJ);
+          setLocJson(last, "text", null);
+        }
+      }
+      el.rateDescriptionLocation = "leftRight";
+      el.displayRateDescriptionsAsExtremeItems = false;
+    }
+    maybeRevertAutoGenerate(el);
+    return true;
+  }
+
+  let rateMeasureCtx = null;
+  function autosizeRateButton(inp) {
+    if (!rateMeasureCtx) rateMeasureCtx = document.createElement("canvas").getContext("2d");
+    const cs = getComputedStyle(inp);
+    rateMeasureCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    const textW = Math.max(rateMeasureCtx.measureText(inp.value).width, rateMeasureCtx.measureText(inp.placeholder).width);
+    const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    inp.style.width = Math.ceil(textW + extra + 2) + "px";
+  }
+
   function isDescendantOrSelf(containerObj, candidateName) {
     if (!containerObj) return false;
     if (containerObj.name === candidateName) return true;
@@ -320,61 +486,72 @@
       const max = el.rateMax !== undefined ? el.rateMax : 5;
       const step = el.rateStep && el.rateStep > 0 ? el.rateStep : 1;
       const rateType = el.rateType || "labels";
-      const minDesc = getLocText(el, "minRateDescription");
-      const maxDesc = getLocText(el, "maxRateDescription");
-      const loc = el.rateDescriptionLocation || "leftRight";
-      const asExtreme = Boolean(el.displayRateDescriptionsAsExtremeItems);
+      const mode = getRatingLabelMode(el);
 
-      const values = el.rateValues && el.rateValues.length > 0
-        ? el.rateValues.map(function (v) { return getLocText(v, "text") || v.text || v.value; })
+      const rateItems = el.rateValues && el.rateValues.length > 0
+        ? el.rateValues.map(function (v) {
+            const rawTxt = getLocText(v, "text");
+            const label = rawTxt && rawTxt.trim() !== "" && rawTxt !== String(v.value) ? rawTxt : "";
+            return { value: v.value, label: label };
+          })
         : [];
-      if (values.length === 0) {
-        for (let v = min; v <= max && values.length < 51; v += step) values.push(v);
+      if (rateItems.length === 0) {
+        for (let v = min; v <= max && rateItems.length < 51; v += step) {
+          rateItems.push({ value: v, label: "" });
+        }
       }
-
-      const minInput =
-        '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-min-input" value="' +
-        Schema.escapeHtml(minDesc) +
-        '" placeholder="Min label..." aria-label="Minimum rate description" title="minRateDescription">';
-      const maxInput =
-        '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-max-input" value="' +
-        Schema.escapeHtml(maxDesc) +
-        '" placeholder="Max label..." aria-label="Maximum rate description" title="maxRateDescription">';
+      const midIdx = getRateMidIdx(rateItems.length);
 
       function getChipGlyph(v) {
-        return rateType === "stars" ? "★" : rateType === "smileys" ? "☺" : Schema.escapeHtml(v);
+        return rateType === "stars" ? "★" : rateType === "smileys" ? "☺" : String(v);
       }
 
-      if (asExtreme && values.length >= 2) {
-        html += '<div class="sjs-ed-rating-widget loc-extreme"><div class="sjs-ed-rating-scale">';
-        values.forEach(function (v, i) {
-          if (i === 0) {
-            html += '<span class="sjs-ed-rate-chip is-extreme"><span class="sjs-ed-rate-ext-val">' + getChipGlyph(v) + "</span>" + minInput + "</span>";
-          } else if (i === values.length - 1) {
-            html += '<span class="sjs-ed-rate-chip is-extreme"><span class="sjs-ed-rate-ext-val">' + getChipGlyph(v) + "</span>" + maxInput + "</span>";
-          } else {
-            html += '<span class="sjs-ed-rate-chip">' + getChipGlyph(v) + "</span>";
-          }
+      if (mode === "external") {
+        const minDesc = getLocText(el, "minRateDescription");
+        const maxDesc = getLocText(el, "maxRateDescription");
+        html += '<div class="sjs-ed-rating-widget is-external">';
+        if (midIdx !== -1) {
+          const mid = rateItems[midIdx];
+          html +=
+            '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-neutral-input sjs-ed-rate-item-input" data-rate-idx="' +
+            midIdx +
+            '" value="' +
+            Schema.escapeHtml(mid.label) +
+            '" placeholder="Neutral..." aria-label="Neutral label" title="Neutral label (rateValues[' + midIdx + '].text, stored value: ' + Schema.escapeHtml(mid.value) + ')">';
+        }
+        html +=
+          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-min-input" value="' +
+          Schema.escapeHtml(minDesc) +
+          '" placeholder="Min label..." aria-label="Minimum label" title="minRateDescription">';
+        html += '<div class="sjs-ed-rating-scale">';
+        rateItems.forEach(function (item, i) {
+          const hidden = item.label !== "" && i !== midIdx;
+          html +=
+            '<span class="sjs-ed-rate-chip' + (i === midIdx ? " is-middle" : "") + (hidden ? " has-hidden-label" : "") + '" title="' +
+            Schema.escapeHtml(
+              "Stored value: " + item.value + (hidden ? ' — has a button label ("' + item.label + '") that only shows in Internal mode' : "")
+            ) +
+            '">' +
+            Schema.escapeHtml(getChipGlyph(item.value)) +
+            "</span>";
+        });
+        html += "</div>";
+        html +=
+          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-max-input" value="' +
+          Schema.escapeHtml(maxDesc) +
+          '" placeholder="Max label..." aria-label="Maximum label" title="maxRateDescription">';
+        html += "</div>";
+      } else {
+        html += '<div class="sjs-ed-rating-widget is-internal"><div class="sjs-ed-rating-scale">';
+        rateItems.forEach(function (item, i) {
+          const glyph = getChipGlyph(item.value);
+          html +=
+            '<input type="text" class="sjs-ed-rate-btn-input sjs-ed-rate-item-input' + (item.label !== "" ? " has-label" : "") +
+            '" data-rate-idx="' + i + '" value="' + Schema.escapeHtml(item.label) +
+            '" placeholder="' + Schema.escapeHtml(glyph) + '"' +
+            ' aria-label="Button label for value ' + Schema.escapeHtml(item.value) + '" title="Button label (stored value: ' + Schema.escapeHtml(item.value) + ')">';
         });
         html += "</div></div>";
-      } else {
-        let chipsHtml = '<div class="sjs-ed-rating-scale">';
-        values.forEach(function (v) {
-          chipsHtml += '<span class="sjs-ed-rate-chip">' + getChipGlyph(v) + "</span>";
-        });
-        chipsHtml += "</div>";
-
-        html += '<div class="sjs-ed-rating-widget loc-' + Schema.escapeHtml(loc) + '">';
-        if (loc === "top") {
-          html += '<div class="sjs-ed-rating-desc-row">' + minInput + maxInput + "</div>" + chipsHtml;
-        } else if (loc === "bottom") {
-          html += chipsHtml + '<div class="sjs-ed-rating-desc-row">' + minInput + maxInput + "</div>";
-        } else if (loc === "topBottom") {
-          html += '<div class="sjs-ed-rating-desc-row is-start">' + minInput + "</div>" + chipsHtml + '<div class="sjs-ed-rating-desc-row is-end">' + maxInput + "</div>";
-        } else {
-          html += minInput + chipsHtml + maxInput;
-        }
-        html += "</div>";
       }
     } else if (type === "slider") {
       html +=
@@ -484,6 +661,14 @@
     html += "</div>";
 
     html += '<div class="sjs-ed-adorners">';
+    if (type === "rating") {
+      const rateMode = getRatingLabelMode(el);
+      html +=
+        '<div class="sjs-ed-rate-mode-toggle" role="group" aria-label="Rating label layout" title="Rating label layout">' +
+        '<button type="button" class="sjs-ed-rate-mode-btn' + (rateMode === "external" ? " active" : "") + '" data-rate-mode="external" title="External Labels: Min / Max left and right of the scale, Neutral above the middle (minRateDescription, rateValues[mid].text, maxRateDescription)">External Labels</button>' +
+        '<button type="button" class="sjs-ed-rate-mode-btn' + (rateMode === "internal" ? " active" : "") + '" data-rate-mode="internal" title="Internal Labels: labels directly on the buttons (rateValues[].text)">Internal Labels</button>' +
+        "</div>";
+    }
     if (isConvertible) {
       const convTypes = Schema.getConvertibleTypesForMode(type, editorMode);
       html += '<select class="sjs-ed-adorner-select sjs-ed-convert-sel" title="Convert question type">';
@@ -1057,9 +1242,24 @@
           setTimeout(function () { nameIn.classList.remove("invalid"); }, 1200);
           return;
         }
+        if (ratingModeMemory.has(el.name)) {
+          ratingModeMemory.set(nextName, ratingModeMemory.get(el.name));
+          ratingModeMemory.delete(el.name);
+        }
         el.name = nextName;
         State.selectTarget({ kind: "element", name: nextName });
         State.commitChange("Rename Element to " + nextName);
+      });
+
+      directTop.querySelectorAll("[data-rate-mode]").forEach(function (btn) {
+        btn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          State.flushDebouncedCommit();
+          const target = btn.getAttribute("data-rate-mode");
+          if (switchRatingLabelMode(el, target)) {
+            State.commitChange(target === "external" ? "Rating: External Labels" : "Rating: Internal Labels");
+          }
+        });
       });
 
       const convertSel = directTop.querySelector(".sjs-ed-convert-sel");
@@ -1244,7 +1444,7 @@
       });
     });
 
-    // Rating Scale inline descriptions
+    // Rating Scale: External min / max labels
     const minRateIn = bodyEl.querySelector(".sjs-ed-rate-min-input");
     if (minRateIn) {
       minRateIn.addEventListener("input", function () {
@@ -1261,6 +1461,39 @@
       });
       maxRateIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
     }
+
+    // Rating Scale: per-item labels (External neutral field + Internal button labels) -> rateValues[idx].text
+    bodyEl.querySelectorAll(".sjs-ed-rate-item-input").forEach(function (inp) {
+      const idx = Number(inp.getAttribute("data-rate-idx"));
+      const isButton = inp.classList.contains("sjs-ed-rate-btn-input");
+      if (isButton) autosizeRateButton(inp);
+      inp.addEventListener("input", function () {
+        const raw = inp.value;
+        const isBlank = raw.trim() === "";
+        if (!isBlank) {
+          ensureNumericRateValues(el);
+          const item = el.rateValues && el.rateValues[idx];
+          if (item) {
+            setLocText(item, "text", raw === String(item.value) ? undefined : raw);
+          }
+        } else if (el.rateValues && el.rateValues[idx]) {
+          setLocText(el.rateValues[idx], "text", undefined);
+        }
+        inp.classList.toggle("has-label", !isBlank);
+        if (isButton) autosizeRateButton(inp);
+        State.scheduleDebouncedCommit("Edit Rating Label");
+      });
+      inp.addEventListener("blur", function () {
+        if (inp.value.trim() === "" && inp.value !== "") {
+          inp.value = "";
+        }
+        if (maybeRevertAutoGenerate(el)) {
+          State.commitChange("Reset Rating Labels");
+        } else {
+          State.flushDebouncedCommit();
+        }
+      });
+    });
 
     // Matrix inline
     bodyEl.querySelectorAll("[data-mcol-idx]").forEach(function (th) {
@@ -1424,6 +1657,8 @@
 
   SurveyEditor.Designer = {
     mount: mount,
-    render: render
+    render: render,
+    ensureNumericRateValues: ensureNumericRateValues,
+    maybeRevertAutoGenerate: maybeRevertAutoGenerate
   };
 })(window);

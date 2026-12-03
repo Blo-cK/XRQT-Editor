@@ -1447,44 +1447,88 @@ th:hover .sjs-ed-mdcol-del,
   background: #fff;
 }
 
-.sjs-ed-rating-widget {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+.sjs-ed-rate-mode-toggle {
+  display: inline-flex;
+  height: 24px;
+  margin-right: 4px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: 5px;
+  overflow: hidden;
 }
 
-.sjs-ed-rating-widget.loc-top,
-.sjs-ed-rating-widget.loc-bottom,
-.sjs-ed-rating-widget.loc-topBottom {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
+.sjs-ed-rate-mode-btn {
+  border: 0;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--ed-surface);
+  color: var(--ed-text-muted);
+  cursor: pointer;
+}
+
+.sjs-ed-rate-mode-btn + .sjs-ed-rate-mode-btn {
+  border-left: 1px solid var(--ed-border-strong);
+}
+
+.sjs-ed-rate-mode-btn:hover {
+  color: var(--ed-text);
+  background: var(--ed-surface-alt);
+}
+
+.sjs-ed-rate-mode-btn.active {
+  background: var(--ed-accent-soft);
+  color: var(--ed-accent-hover);
+}
+
+.sjs-ed-rating-widget {
+  display: flex;
   max-width: 100%;
 }
 
-.sjs-ed-rating-desc-row {
-  display: flex;
+/* External: min (left) and max (right) beside the scale, neutral centered above the middle button */
+.sjs-ed-rating-widget.is-external {
+  display: inline-grid;
+  grid-template-columns: auto auto auto;
+  grid-template-areas:
+    ". neutral ."
+    "min scale max";
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  align-self: flex-start;
+  column-gap: 10px;
+  row-gap: 6px;
 }
 
-.sjs-ed-rating-desc-row.is-end {
-  justify-content: flex-end;
+.sjs-ed-rating-widget.is-external .sjs-ed-rate-neutral-input {
+  grid-area: neutral;
+  justify-self: center;
+  text-align: center;
+}
+
+.sjs-ed-rating-widget.is-external .sjs-ed-rate-min-input {
+  grid-area: min;
+  text-align: right;
+}
+
+.sjs-ed-rating-widget.is-external .sjs-ed-rating-scale {
+  grid-area: scale;
+  flex-wrap: nowrap;
+  justify-self: center;
+}
+
+.sjs-ed-rating-widget.is-external .sjs-ed-rate-max-input {
+  grid-area: max;
 }
 
 .sjs-ed-rating-scale {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .sjs-ed-rate-desc-input {
-  flex: 0 1 145px;
-  min-width: 92px;
+  width: 120px;
+  min-width: 80px;
   max-width: 210px;
   font-size: 12px;
   padding: 4px 8px;
@@ -1514,12 +1558,6 @@ th:hover .sjs-ed-mdcol-del,
   color: var(--ed-text);
 }
 
-.sjs-ed-rating-widget.loc-top .sjs-ed-rate-max-input,
-.sjs-ed-rating-widget.loc-bottom .sjs-ed-rate-max-input,
-.sjs-ed-rating-widget.loc-topBottom .sjs-ed-rate-max-input {
-  text-align: right;
-}
-
 .sjs-ed-rate-chip {
   display: inline-flex;
   align-items: center;
@@ -1533,26 +1571,54 @@ th:hover .sjs-ed-mdcol-del,
   font-weight: 600;
 }
 
-.sjs-ed-rate-chip.is-extreme {
-  width: auto;
-  height: auto;
-  min-height: 30px;
-  padding: 2px 6px;
-  gap: 5px;
+.sjs-ed-rate-chip.is-middle {
+  border-color: var(--ed-accent);
 }
 
-.sjs-ed-rate-ext-val {
-  font-size: 11px;
+.sjs-ed-rate-chip.has-hidden-label {
+  border-style: dashed;
+}
+
+/* Internal: the buttons themselves are the label inputs (placeholder = stored value) */
+.sjs-ed-rate-btn-input {
+  min-width: 30px;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--ed-border-strong);
+  background: var(--ed-surface-alt);
+  color: var(--ed-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.sjs-ed-rate-btn-input::placeholder {
+  color: var(--ed-text);
+  opacity: 1;
+}
+
+.sjs-ed-rate-btn-input.has-label {
+  border-color: var(--ed-accent);
+  color: var(--ed-accent-hover);
+}
+
+.sjs-ed-rate-btn-input:hover {
+  border-color: var(--ed-accent);
+}
+
+.sjs-ed-rate-btn-input:focus {
+  outline: none;
+  border-color: var(--ed-accent);
+  background: var(--ed-surface);
+  box-shadow: 0 0 0 2px var(--ed-accent-soft);
+}
+
+.sjs-ed-rate-btn-input:focus::placeholder {
   color: var(--ed-text-muted);
-  font-weight: 700;
-}
-
-.sjs-ed-rate-chip.is-extreme .sjs-ed-rate-desc-input {
-  flex: 0 1 110px;
-  width: 110px;
-  min-width: 72px;
-  padding: 2px 5px;
-  font-size: 11.5px;
 }
 
 .sjs-ed-mock-slider {
