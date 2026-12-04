@@ -9,7 +9,12 @@
 
   let rootEl = null;
   let currentText = "";
+  // true while the editor text has edits that are not yet applied to the survey
+  // (debounce pending, or the text is currently invalid JSON).
   let dirty = false;
+  let liveTimer = null;
+  let applyingFromEditor = false;
+  const LIVE_APPLY_DELAY_MS = 350;
 
   function findJsonErrorPos(src) {
     let i = 0;
@@ -121,7 +126,6 @@
     if (!rootEl) return;
     const gutter = rootEl.querySelector(".sjs-ed-json-gutter");
     const statusBox = rootEl.querySelector(".sjs-ed-json-status");
-    const applyBtn = rootEl.querySelector(".sjs-ed-json-apply");
     const lines = currentText.split("\n");
     const check = validateRawJson(currentText);
     const errLine = check.syntaxError ? check.syntaxError.line : -1;
@@ -144,7 +148,8 @@
           ", Col " +
           check.syntaxError.col +
           "): " +
-          Schema.escapeHtml(check.syntaxError.message);
+          Schema.escapeHtml(check.syntaxError.message) +
+          " — not applied, the Designer keeps the last valid state.";
       } else if (check.schemaErrors.length > 0 || check.exprErrors.length > 0) {
         const msgs = check.schemaErrors.map(function (e) { return e.message || e.type; })
           .concat(check.exprErrors.map(function (e) { return "Expression in " + (e.obj?.name || "survey") + "." + e.propertyName; }));
@@ -173,14 +178,11 @@
           statusBox.innerHTML =
             Icons.ui("check") +
             " Valid SurveyJS JSON schema" +
-            (dirty ? " (unsaved edits — click Apply Changes)" : " (synced with Designer)");
+            (dirty ? " (applying…)" : " (live-synced with Designer)");
         }
       }
     }
 
-    if (applyBtn) {
-      applyBtn.disabled = !!check.syntaxError || !dirty;
-    }
     return check;
   }
 
@@ -194,10 +196,8 @@
 
     let html = '<div class="sjs-ed-subtoolbar">';
     html += '<div class="sjs-ed-toolbar-group">';
-    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-primary sjs-ed-btn-sm sjs-ed-json-apply">Apply Changes</button>';
-    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-format">Format</button>';
-    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-minify">Minify</button>';
-    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-revert">Revert</button>';
+    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-format" title="Pretty-print the JSON (2-space indent)">Format</button>';
+    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-minify" title="Remove all whitespace">Minify</button>';
     html += "</div>";
     html += '<div class="sjs-ed-toolbar-group">';
     html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-copy">' + Icons.ui("copy") + " Copy</button>";
@@ -228,28 +228,22 @@
         const end = ta.selectionEnd;
         ta.value = ta.value.slice(0, start) + "  " + ta.value.slice(end);
         ta.selectionStart = ta.selectionEnd = start + 2;
-        currentText = ta.value;
-        dirty = true;
-        updateGutterAndStatus();
+        onEditorTextChanged(ta.value, false);
       }
     });
 
     ta.addEventListener("input", function () {
-      currentText = ta.value;
-      dirty = true;
-      updateGutterAndStatus();
+      onEditorTextChanged(ta.value, false);
     });
 
-    rootEl.querySelector(".sjs-ed-json-apply").addEventListener("click", function () {
-      applyEditorText();
-    });
+    // Leaving the editor (e.g. clicking another tab) applies pending edits immediately.
+    ta.addEventListener("blur", flushLiveApply);
 
     rootEl.querySelector(".sjs-ed-json-format").addEventListener("click", function () {
       try {
         const parsed = JSON.parse(ta.value);
         ta.value = JSON.stringify(parsed, null, 2);
-        currentText = ta.value;
-        updateGutterAndStatus();
+        onEditorTextChanged(ta.value, true);
       } catch (e) {}
     });
 
@@ -257,14 +251,8 @@
       try {
         const parsed = JSON.parse(ta.value);
         ta.value = JSON.stringify(parsed);
-        currentText = ta.value;
-        updateGutterAndStatus();
+        onEditorTextChanged(ta.value, true);
       } catch (e) {}
-    });
-
-    rootEl.querySelector(".sjs-ed-json-revert").addEventListener("click", function () {
-      dirty = false;
-      render(true);
     });
 
     rootEl.querySelector(".sjs-ed-json-copy").addEventListener("click", function () {
@@ -277,12 +265,7 @@
       State.pickLocalFile(".json,application/json", function (err, content) {
         if (err || !content) return;
         ta.value = content;
-        currentText = content;
-        dirty = true;
-        const chk = updateGutterAndStatus();
-        if (chk && !chk.syntaxError && chk.parsed) {
-          applyEditorText();
-        }
+        onEditorTextChanged(content, true);
       });
     });
 
@@ -300,13 +283,45 @@
     updateGutterAndStatus();
   }
 
+  function onEditorTextChanged(text, immediate) {
+    currentText = text;
+    dirty = true;
+    if (liveTimer) clearTimeout(liveTimer);
+    liveTimer = null;
+    if (immediate) {
+      applyEditorText();
+    } else {
+      updateGutterAndStatus();
+      liveTimer = setTimeout(applyEditorText, LIVE_APPLY_DELAY_MS);
+    }
+  }
+
+  function flushLiveApply() {
+    if (liveTimer) {
+      clearTimeout(liveTimer);
+      liveTimer = null;
+      applyEditorText();
+    }
+  }
+
+  // Applies the editor text to the survey. The text itself stays as typed (no re-format,
+  // caret untouched); invalid JSON is not applied and the survey keeps its last valid state.
   function applyEditorText() {
+    if (liveTimer) clearTimeout(liveTimer);
+    liveTimer = null;
     const check = validateRawJson(currentText);
-    if (check.syntaxError || !check.parsed) return false;
+    if (check.syntaxError || !check.parsed) {
+      updateGutterAndStatus();
+      return false;
+    }
+    applyingFromEditor = true;
+    try {
+      State.loadSurveyJSON(check.parsed, "Edit JSON", { source: "json" });
+    } finally {
+      applyingFromEditor = false;
+    }
     dirty = false;
-    State.loadSurveyJSON(check.parsed, "Apply JSON Editor", { source: "json" });
-    currentText = JSON.stringify(State.getSurveyJSON(), null, 2);
-    render(true);
+    updateGutterAndStatus();
     return true;
   }
 
@@ -316,11 +331,13 @@
       if (info && info.tab === "json") render(true);
     });
     State.on("survey:changed", function (info) {
+      if (applyingFromEditor) return;
       if (State.getActiveTab() === "json" && info && info.source !== "json") {
         render(true);
       }
     });
     State.on("survey:reloaded", function () {
+      if (applyingFromEditor) return;
       if (State.getActiveTab() === "json") render(true);
     });
     State.on("mode:changed", function () {
@@ -333,6 +350,7 @@
     render: render,
     validateRawJson: validateRawJson,
     applyEditorText: applyEditorText,
+    flushLiveApply: flushLiveApply,
     setRawTextForTest: function (txt) {
       currentText = txt;
       dirty = true;

@@ -57,8 +57,11 @@
     {
       category: "Matrix / Tables",
       items: [
-        { type: "matrix", label: "Single-Select Matrix", shortLabel: "Matrix", convertibleGroup: "matrix" },
-        { type: "matrixdropdown", label: "Multi-Select Matrix", shortLabel: "Matrix Dropdown", convertibleGroup: "matrix" },
+        { type: "matrix", label: "Single-Select Matrix", shortLabel: "Single-Select Matrix", convertibleGroup: "matrix" },
+        // Standard SurveyJS: a single-select matrix with cellType "checkbox" (multiple columns per row).
+        { id: "matrix-multiselect", type: "matrix", preset: { cellType: "checkbox" }, label: "Multi-Select Matrix", shortLabel: "Multi-Select Matrix", convertibleGroup: "matrix" },
+        // Not offered in the toolbox; kept so existing JSON with matrixdropdown still loads and displays.
+        { type: "matrixdropdown", label: "Matrix Dropdown", shortLabel: "Matrix Dropdown", convertibleGroup: "matrix", hidden: true },
         { type: "matrixdynamic", label: "Dynamic Matrix", shortLabel: "Dynamic Matrix", convertibleGroup: "matrix" }
       ]
     },
@@ -82,12 +85,29 @@
     }
   ];
 
+  // Keyed by toolbox id: the SurveyJS type, or an id for a preset variant of a type
+  // (e.g. "matrix-multiselect" = type "matrix" + cellType "checkbox").
   const TYPE_META = {};
   TOOLBOX_CATALOG.forEach(function (group) {
     group.items.forEach(function (item) {
-      TYPE_META[item.type] = Object.assign({ category: group.category }, item);
+      if (!item.id) item.id = item.type;
+      TYPE_META[item.id] = Object.assign({ category: group.category }, item);
     });
   });
+
+  function resolveKind(kind) {
+    const meta = TYPE_META[kind];
+    if (meta) return { type: meta.type, preset: meta.preset || null };
+    return { type: kind, preset: null };
+  }
+
+  // Toolbox id that describes an existing element (inverse of resolveKind).
+  function getElementKind(el) {
+    if (!el || typeof el.getType !== "function") return "";
+    const type = el.getType();
+    if (type === "matrix" && el.cellType === "checkbox") return "matrix-multiselect";
+    return type;
+  }
 
   // Discover any extra registered ElementFactory types dynamically so nothing built-in is missed.
   (function syncElementFactoryTypes() {
@@ -96,7 +116,7 @@
     efTypes.forEach(function (t) {
       if (!TYPE_META[t]) {
         const label = t.charAt(0).toUpperCase() + t.slice(1);
-        const item = { type: t, label: label, shortLabel: label, category: extraGroup.category };
+        const item = { id: t, type: t, label: label, shortLabel: label, category: extraGroup.category };
         extraGroup.items.push(item);
         TYPE_META[t] = item;
       }
@@ -117,7 +137,7 @@
     "rating",
     "slider",
     "matrix",
-    "matrixdropdown",
+    "matrix-multiselect",
     "matrixdynamic",
     "multipletext",
     "expression",
@@ -146,6 +166,7 @@
       "checkbox",
       "rating",
       "matrix",
+      "matrix-multiselect",
       "dropdown",
       "imagepicker"
     ],
@@ -174,7 +195,7 @@
 
   function isElementSupportedInMode(type, editorMode) {
     if (editorMode !== "xrtoolkit") return true;
-    return XRTOOLKIT_CONFIG.supportedElementTypes.indexOf(type) !== -1;
+    return XRTOOLKIT_CONFIG.supportedElementTypes.indexOf(resolveKind(type).type) !== -1;
   }
 
   function isTabSupportedInMode(tab, editorMode) {
@@ -183,8 +204,7 @@
   }
 
   function getConvertibleTypesForMode(currentType, editorMode) {
-    if (editorMode !== "xrtoolkit") return CONVERTIBLE_TYPES.slice();
-    const list = XRTOOLKIT_CONFIG.supportedConvertibleTypes.slice();
+    const list = editorMode !== "xrtoolkit" ? CONVERTIBLE_TYPES.slice() : XRTOOLKIT_CONFIG.supportedConvertibleTypes.slice();
     if (currentType && list.indexOf(currentType) === -1) {
       list.unshift(currentType);
     }
@@ -790,7 +810,9 @@
     return basePrefix + idx;
   }
 
-  function createElement(type, survey, customName) {
+  function createElement(kind, survey, customName) {
+    const resolved = resolveKind(kind);
+    const type = resolved.type;
     const basePrefix = type === "page" ? "page" : type === "panel" ? "panel" : type === "paneldynamic" ? "panel_dynamic" : "question";
     const name = customName || generateUniqueName(survey, basePrefix);
     let el = null;
@@ -816,6 +838,11 @@
       el.rows = ["Row 1", "Row 2"];
     } else if (type === "html" && !el.html) {
       el.html = "<p>Enter custom HTML content here...</p>";
+    }
+    if (resolved.preset) {
+      Object.keys(resolved.preset).forEach(function (k) {
+        el[k] = resolved.preset[k];
+      });
     }
     return el;
   }
@@ -873,10 +900,20 @@
     return null;
   }
 
-  function convertElementType(survey, element, newType) {
-    if (!survey || !element || !newType) return null;
+  function convertElementType(survey, element, newKind) {
+    if (!survey || !element || !newKind) return null;
+    if (getElementKind(element) === newKind) return element;
+    const resolved = resolveKind(newKind);
+    const newType = resolved.type;
     const oldType = element.getType();
-    if (oldType === newType) return element;
+    if (oldType === newType && oldType === "matrix") {
+      // Single-Select <-> Multi-Select Matrix: same SurveyJS type, only cellType differs.
+      // Answers change shape (value vs. array), so a stored defaultValue/correctAnswer is dropped.
+      element.cellType = resolved.preset && resolved.preset.cellType ? resolved.preset.cellType : "radio";
+      element.defaultValue = undefined;
+      element.correctAnswer = undefined;
+      return element;
+    }
     if (element.isPanel || oldType === "paneldynamic" || newType === "panel" || newType === "paneldynamic") {
       return null;
     }
@@ -898,10 +935,17 @@
       }
     });
 
-    const newEl = createElement(newType, survey, element.name);
+    const newEl = createElement(newKind, survey, element.name);
     if (!newEl) return null;
     new Survey.JsonObject().toObject(filteredJson, newEl);
     newEl.name = element.name;
+    if (resolved.preset) {
+      Object.keys(resolved.preset).forEach(function (k) {
+        newEl[k] = resolved.preset[k];
+      });
+    } else if (newType === "matrix" && oldType !== "matrix") {
+      newEl.cellType = "radio";
+    }
 
     // Ensure choice questions retain starter choices if converted from a non-choice type
     const newProps = new Set(
@@ -1195,6 +1239,8 @@
     isTabSupportedInMode: isTabSupportedInMode,
     getConvertibleTypesForMode: getConvertibleTypesForMode,
     findUnsupportedXrElements: findUnsupportedXrElements,
+    resolveKind: resolveKind,
+    getElementKind: getElementKind,
     getTypeLabel: function (type) {
       return (TYPE_META[type] && TYPE_META[type].label) || type;
     },

@@ -96,6 +96,7 @@
   }
 
   function requestSurveyExport(customJsonText, customFilename, parsedOverride) {
+    if (SurveyEditor.JsonEditor) SurveyEditor.JsonEditor.flushLiveApply();
     State.flushDebouncedCommit();
     const json = parsedOverride || State.getSurveyJSON();
     const text = customJsonText !== undefined ? customJsonText : JSON.stringify(json, null, 2);

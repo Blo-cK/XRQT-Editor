@@ -652,7 +652,8 @@
       ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
         ((selectedDesc.kind === "matrixcolumn" || selectedDesc.kind === "multipletextitem") && selectedDesc.ownerName === el.name));
     const isContainer = el.isPanel || type === "paneldynamic";
-    const isConvertible = !isContainer && Schema.CONVERTIBLE_TYPES.indexOf(type) !== -1;
+    const kind = Schema.getElementKind(el);
+    const isConvertible = !isContainer && (Schema.CONVERTIBLE_TYPES.indexOf(kind) !== -1 || type === "matrixdropdown");
 
     let html =
       '<div class="sjs-ed-el-card ' +
@@ -673,7 +674,7 @@
     html += '<div class="sjs-ed-el-top">';
     html += '<div class="sjs-ed-el-identity">';
     html += '<span class="sjs-ed-drag-handle" title="Drag to reorder">' + Icons.ui("drag") + "</span>";
-    html += '<span class="sjs-ed-type-pill">' + Icons.forType(type) + "<span>" + Schema.escapeHtml(Schema.getTypeShortLabel(type)) + "</span></span>";
+    html += '<span class="sjs-ed-type-pill">' + Icons.forType(type) + "<span>" + Schema.escapeHtml(Schema.getTypeShortLabel(kind)) + "</span></span>";
     html +=
       '<textarea rows="1" spellcheck="false" class="sjs-ed-el-name-input sjs-ed-autogrow" title="JSON question name (unique identifier)" aria-label="Question JSON name">' +
       Schema.escapeHtml(el.name) +
@@ -690,7 +691,7 @@
         "</div>";
     }
     if (isConvertible) {
-      const convTypes = Schema.getConvertibleTypesForMode(type, editorMode);
+      const convTypes = Schema.getConvertibleTypesForMode(kind, editorMode);
       html += '<select class="sjs-ed-adorner-select sjs-ed-convert-sel" title="Convert question type">';
       convTypes.forEach(function (t) {
         const tMapped = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(t) : null;
@@ -699,7 +700,7 @@
           : editorMode === "xrtoolkit" && !Schema.isElementSupportedInMode(t, editorMode)
           ? " (unsupported)"
           : "";
-        html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t) + suffix) + "</option>";
+        html += '<option value="' + t + '"' + (t === kind ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t) + suffix) + "</option>";
       });
       html += "</select>";
     }

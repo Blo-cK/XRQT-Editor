@@ -161,6 +161,7 @@
     html += '<div class="sjs-ed-toolbox-list ' + (compactMode ? "compact" : "") + '">';
     Schema.TOOLBOX_CATALOG.forEach(function (group) {
       const matches = group.items.filter(function (it) {
+        if (it.hidden) return false;
         if (!Schema.isElementSupportedInMode(it.type, editorMode)) return false;
         if (!q) return true;
         return (
@@ -178,9 +179,9 @@
       matches.forEach(function (it) {
         html +=
           '<button type="button" class="sjs-ed-tb-item" draggable="true" data-tb-type="' +
-          Schema.escapeHtml(it.type) +
+          Schema.escapeHtml(it.id) +
           '" title="' +
-          Schema.escapeHtml(it.label + " (" + it.type + ")") +
+          Schema.escapeHtml(it.label + " (" + it.type + (it.preset ? ", " + Object.keys(it.preset).map(function (k) { return k + ": " + it.preset[k]; }).join(", ") : "") + ")") +
           '">' +
           Icons.forType(it.type) +
           '<span class="sjs-ed-tb-label">' +

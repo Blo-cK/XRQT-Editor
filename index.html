@@ -3094,8 +3094,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     {
       category: "Matrix / Tables",
       items: [
-        { type: "matrix", label: "Single-Select Matrix", shortLabel: "Matrix", convertibleGroup: "matrix" },
-        { type: "matrixdropdown", label: "Multi-Select Matrix", shortLabel: "Matrix Dropdown", convertibleGroup: "matrix" },
+        { type: "matrix", label: "Single-Select Matrix", shortLabel: "Single-Select Matrix", convertibleGroup: "matrix" },
+        // Standard SurveyJS: a single-select matrix with cellType "checkbox" (multiple columns per row).
+        { id: "matrix-multiselect", type: "matrix", preset: { cellType: "checkbox" }, label: "Multi-Select Matrix", shortLabel: "Multi-Select Matrix", convertibleGroup: "matrix" },
+        // Not offered in the toolbox; kept so existing JSON with matrixdropdown still loads and displays.
+        { type: "matrixdropdown", label: "Matrix Dropdown", shortLabel: "Matrix Dropdown", convertibleGroup: "matrix", hidden: true },
         { type: "matrixdynamic", label: "Dynamic Matrix", shortLabel: "Dynamic Matrix", convertibleGroup: "matrix" }
       ]
     },
@@ -3119,12 +3122,29 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     }
   ];
 
+  // Keyed by toolbox id: the SurveyJS type, or an id for a preset variant of a type
+  // (e.g. "matrix-multiselect" = type "matrix" + cellType "checkbox").
   const TYPE_META = {};
   TOOLBOX_CATALOG.forEach(function (group) {
     group.items.forEach(function (item) {
-      TYPE_META[item.type] = Object.assign({ category: group.category }, item);
+      if (!item.id) item.id = item.type;
+      TYPE_META[item.id] = Object.assign({ category: group.category }, item);
     });
   });
+
+  function resolveKind(kind) {
+    const meta = TYPE_META[kind];
+    if (meta) return { type: meta.type, preset: meta.preset || null };
+    return { type: kind, preset: null };
+  }
+
+  // Toolbox id that describes an existing element (inverse of resolveKind).
+  function getElementKind(el) {
+    if (!el || typeof el.getType !== "function") return "";
+    const type = el.getType();
+    if (type === "matrix" && el.cellType === "checkbox") return "matrix-multiselect";
+    return type;
+  }
 
   // Discover any extra registered ElementFactory types dynamically so nothing built-in is missed.
   (function syncElementFactoryTypes() {
@@ -3133,7 +3153,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     efTypes.forEach(function (t) {
       if (!TYPE_META[t]) {
         const label = t.charAt(0).toUpperCase() + t.slice(1);
-        const item = { type: t, label: label, shortLabel: label, category: extraGroup.category };
+        const item = { id: t, type: t, label: label, shortLabel: label, category: extraGroup.category };
         extraGroup.items.push(item);
         TYPE_META[t] = item;
       }
@@ -3154,7 +3174,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     "rating",
     "slider",
     "matrix",
-    "matrixdropdown",
+    "matrix-multiselect",
     "matrixdynamic",
     "multipletext",
     "expression",
@@ -3183,6 +3203,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       "checkbox",
       "rating",
       "matrix",
+      "matrix-multiselect",
       "dropdown",
       "imagepicker"
     ],
@@ -3211,7 +3232,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function isElementSupportedInMode(type, editorMode) {
     if (editorMode !== "xrtoolkit") return true;
-    return XRTOOLKIT_CONFIG.supportedElementTypes.indexOf(type) !== -1;
+    return XRTOOLKIT_CONFIG.supportedElementTypes.indexOf(resolveKind(type).type) !== -1;
   }
 
   function isTabSupportedInMode(tab, editorMode) {
@@ -3220,8 +3241,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   }
 
   function getConvertibleTypesForMode(currentType, editorMode) {
-    if (editorMode !== "xrtoolkit") return CONVERTIBLE_TYPES.slice();
-    const list = XRTOOLKIT_CONFIG.supportedConvertibleTypes.slice();
+    const list = editorMode !== "xrtoolkit" ? CONVERTIBLE_TYPES.slice() : XRTOOLKIT_CONFIG.supportedConvertibleTypes.slice();
     if (currentType && list.indexOf(currentType) === -1) {
       list.unshift(currentType);
     }
@@ -3827,7 +3847,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     return basePrefix + idx;
   }
 
-  function createElement(type, survey, customName) {
+  function createElement(kind, survey, customName) {
+    const resolved = resolveKind(kind);
+    const type = resolved.type;
     const basePrefix = type === "page" ? "page" : type === "panel" ? "panel" : type === "paneldynamic" ? "panel_dynamic" : "question";
     const name = customName || generateUniqueName(survey, basePrefix);
     let el = null;
@@ -3853,6 +3875,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       el.rows = ["Row 1", "Row 2"];
     } else if (type === "html" && !el.html) {
       el.html = "<p>Enter custom HTML content here...</p>";
+    }
+    if (resolved.preset) {
+      Object.keys(resolved.preset).forEach(function (k) {
+        el[k] = resolved.preset[k];
+      });
     }
     return el;
   }
@@ -3910,10 +3937,20 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     return null;
   }
 
-  function convertElementType(survey, element, newType) {
-    if (!survey || !element || !newType) return null;
+  function convertElementType(survey, element, newKind) {
+    if (!survey || !element || !newKind) return null;
+    if (getElementKind(element) === newKind) return element;
+    const resolved = resolveKind(newKind);
+    const newType = resolved.type;
     const oldType = element.getType();
-    if (oldType === newType) return element;
+    if (oldType === newType && oldType === "matrix") {
+      // Single-Select <-> Multi-Select Matrix: same SurveyJS type, only cellType differs.
+      // Answers change shape (value vs. array), so a stored defaultValue/correctAnswer is dropped.
+      element.cellType = resolved.preset && resolved.preset.cellType ? resolved.preset.cellType : "radio";
+      element.defaultValue = undefined;
+      element.correctAnswer = undefined;
+      return element;
+    }
     if (element.isPanel || oldType === "paneldynamic" || newType === "panel" || newType === "paneldynamic") {
       return null;
     }
@@ -3935,10 +3972,17 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       }
     });
 
-    const newEl = createElement(newType, survey, element.name);
+    const newEl = createElement(newKind, survey, element.name);
     if (!newEl) return null;
     new Survey.JsonObject().toObject(filteredJson, newEl);
     newEl.name = element.name;
+    if (resolved.preset) {
+      Object.keys(resolved.preset).forEach(function (k) {
+        newEl[k] = resolved.preset[k];
+      });
+    } else if (newType === "matrix" && oldType !== "matrix") {
+      newEl.cellType = "radio";
+    }
 
     // Ensure choice questions retain starter choices if converted from a non-choice type
     const newProps = new Set(
@@ -4232,6 +4276,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     isTabSupportedInMode: isTabSupportedInMode,
     getConvertibleTypesForMode: getConvertibleTypesForMode,
     findUnsupportedXrElements: findUnsupportedXrElements,
+    resolveKind: resolveKind,
+    getElementKind: getElementKind,
     getTypeLabel: function (type) {
       return (TYPE_META[type] && TYPE_META[type].label) || type;
     },
@@ -5725,6 +5771,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     html += '<div class="sjs-ed-toolbox-list ' + (compactMode ? "compact" : "") + '">';
     Schema.TOOLBOX_CATALOG.forEach(function (group) {
       const matches = group.items.filter(function (it) {
+        if (it.hidden) return false;
         if (!Schema.isElementSupportedInMode(it.type, editorMode)) return false;
         if (!q) return true;
         return (
@@ -5742,9 +5789,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       matches.forEach(function (it) {
         html +=
           '<button type="button" class="sjs-ed-tb-item" draggable="true" data-tb-type="' +
-          Schema.escapeHtml(it.type) +
+          Schema.escapeHtml(it.id) +
           '" title="' +
-          Schema.escapeHtml(it.label + " (" + it.type + ")") +
+          Schema.escapeHtml(it.label + " (" + it.type + (it.preset ? ", " + Object.keys(it.preset).map(function (k) { return k + ": " + it.preset[k]; }).join(", ") : "") + ")") +
           '">' +
           Icons.forType(it.type) +
           '<span class="sjs-ed-tb-label">' +
@@ -6519,7 +6566,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
         ((selectedDesc.kind === "matrixcolumn" || selectedDesc.kind === "multipletextitem") && selectedDesc.ownerName === el.name));
     const isContainer = el.isPanel || type === "paneldynamic";
-    const isConvertible = !isContainer && Schema.CONVERTIBLE_TYPES.indexOf(type) !== -1;
+    const kind = Schema.getElementKind(el);
+    const isConvertible = !isContainer && (Schema.CONVERTIBLE_TYPES.indexOf(kind) !== -1 || type === "matrixdropdown");
 
     let html =
       '<div class="sjs-ed-el-card ' +
@@ -6540,7 +6588,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     html += '<div class="sjs-ed-el-top">';
     html += '<div class="sjs-ed-el-identity">';
     html += '<span class="sjs-ed-drag-handle" title="Drag to reorder">' + Icons.ui("drag") + "</span>";
-    html += '<span class="sjs-ed-type-pill">' + Icons.forType(type) + "<span>" + Schema.escapeHtml(Schema.getTypeShortLabel(type)) + "</span></span>";
+    html += '<span class="sjs-ed-type-pill">' + Icons.forType(type) + "<span>" + Schema.escapeHtml(Schema.getTypeShortLabel(kind)) + "</span></span>";
     html +=
       '<textarea rows="1" spellcheck="false" class="sjs-ed-el-name-input sjs-ed-autogrow" title="JSON question name (unique identifier)" aria-label="Question JSON name">' +
       Schema.escapeHtml(el.name) +
@@ -6557,7 +6605,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         "</div>";
     }
     if (isConvertible) {
-      const convTypes = Schema.getConvertibleTypesForMode(type, editorMode);
+      const convTypes = Schema.getConvertibleTypesForMode(kind, editorMode);
       html += '<select class="sjs-ed-adorner-select sjs-ed-convert-sel" title="Convert question type">';
       convTypes.forEach(function (t) {
         const tMapped = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(t) : null;
@@ -6566,7 +6614,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           : editorMode === "xrtoolkit" && !Schema.isElementSupportedInMode(t, editorMode)
           ? " (unsupported)"
           : "";
-        html += '<option value="' + t + '"' + (t === type ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t) + suffix) + "</option>";
+        html += '<option value="' + t + '"' + (t === kind ? " selected" : "") + ">" + Schema.escapeHtml(Schema.getTypeShortLabel(t) + suffix) + "</option>";
       });
       html += "</select>";
     }
@@ -9481,7 +9529,12 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   let rootEl = null;
   let currentText = "";
+  // true while the editor text has edits that are not yet applied to the survey
+  // (debounce pending, or the text is currently invalid JSON).
   let dirty = false;
+  let liveTimer = null;
+  let applyingFromEditor = false;
+  const LIVE_APPLY_DELAY_MS = 350;
 
   function findJsonErrorPos(src) {
     let i = 0;
@@ -9593,7 +9646,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     if (!rootEl) return;
     const gutter = rootEl.querySelector(".sjs-ed-json-gutter");
     const statusBox = rootEl.querySelector(".sjs-ed-json-status");
-    const applyBtn = rootEl.querySelector(".sjs-ed-json-apply");
     const lines = currentText.split("\n");
     const check = validateRawJson(currentText);
     const errLine = check.syntaxError ? check.syntaxError.line : -1;
@@ -9616,7 +9668,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           ", Col " +
           check.syntaxError.col +
           "): " +
-          Schema.escapeHtml(check.syntaxError.message);
+          Schema.escapeHtml(check.syntaxError.message) +
+          " — not applied, the Designer keeps the last valid state.";
       } else if (check.schemaErrors.length > 0 || check.exprErrors.length > 0) {
         const msgs = check.schemaErrors.map(function (e) { return e.message || e.type; })
           .concat(check.exprErrors.map(function (e) { return "Expression in " + (e.obj?.name || "survey") + "." + e.propertyName; }));
@@ -9645,14 +9698,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           statusBox.innerHTML =
             Icons.ui("check") +
             " Valid SurveyJS JSON schema" +
-            (dirty ? " (unsaved edits — click Apply Changes)" : " (synced with Designer)");
+            (dirty ? " (applying…)" : " (live-synced with Designer)");
         }
       }
     }
 
-    if (applyBtn) {
-      applyBtn.disabled = !!check.syntaxError || !dirty;
-    }
     return check;
   }
 
@@ -9666,10 +9716,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
     let html = '<div class="sjs-ed-subtoolbar">';
     html += '<div class="sjs-ed-toolbar-group">';
-    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-primary sjs-ed-btn-sm sjs-ed-json-apply">Apply Changes</button>';
-    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-format">Format</button>';
-    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-minify">Minify</button>';
-    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-revert">Revert</button>';
+    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-format" title="Pretty-print the JSON (2-space indent)">Format</button>';
+    html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-minify" title="Remove all whitespace">Minify</button>';
     html += "</div>";
     html += '<div class="sjs-ed-toolbar-group">';
     html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-json-copy">' + Icons.ui("copy") + " Copy</button>";
@@ -9700,28 +9748,22 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         const end = ta.selectionEnd;
         ta.value = ta.value.slice(0, start) + "  " + ta.value.slice(end);
         ta.selectionStart = ta.selectionEnd = start + 2;
-        currentText = ta.value;
-        dirty = true;
-        updateGutterAndStatus();
+        onEditorTextChanged(ta.value, false);
       }
     });
 
     ta.addEventListener("input", function () {
-      currentText = ta.value;
-      dirty = true;
-      updateGutterAndStatus();
+      onEditorTextChanged(ta.value, false);
     });
 
-    rootEl.querySelector(".sjs-ed-json-apply").addEventListener("click", function () {
-      applyEditorText();
-    });
+    // Leaving the editor (e.g. clicking another tab) applies pending edits immediately.
+    ta.addEventListener("blur", flushLiveApply);
 
     rootEl.querySelector(".sjs-ed-json-format").addEventListener("click", function () {
       try {
         const parsed = JSON.parse(ta.value);
         ta.value = JSON.stringify(parsed, null, 2);
-        currentText = ta.value;
-        updateGutterAndStatus();
+        onEditorTextChanged(ta.value, true);
       } catch (e) {}
     });
 
@@ -9729,14 +9771,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       try {
         const parsed = JSON.parse(ta.value);
         ta.value = JSON.stringify(parsed);
-        currentText = ta.value;
-        updateGutterAndStatus();
+        onEditorTextChanged(ta.value, true);
       } catch (e) {}
-    });
-
-    rootEl.querySelector(".sjs-ed-json-revert").addEventListener("click", function () {
-      dirty = false;
-      render(true);
     });
 
     rootEl.querySelector(".sjs-ed-json-copy").addEventListener("click", function () {
@@ -9749,12 +9785,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       State.pickLocalFile(".json,application/json", function (err, content) {
         if (err || !content) return;
         ta.value = content;
-        currentText = content;
-        dirty = true;
-        const chk = updateGutterAndStatus();
-        if (chk && !chk.syntaxError && chk.parsed) {
-          applyEditorText();
-        }
+        onEditorTextChanged(content, true);
       });
     });
 
@@ -9772,13 +9803,45 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     updateGutterAndStatus();
   }
 
+  function onEditorTextChanged(text, immediate) {
+    currentText = text;
+    dirty = true;
+    if (liveTimer) clearTimeout(liveTimer);
+    liveTimer = null;
+    if (immediate) {
+      applyEditorText();
+    } else {
+      updateGutterAndStatus();
+      liveTimer = setTimeout(applyEditorText, LIVE_APPLY_DELAY_MS);
+    }
+  }
+
+  function flushLiveApply() {
+    if (liveTimer) {
+      clearTimeout(liveTimer);
+      liveTimer = null;
+      applyEditorText();
+    }
+  }
+
+  // Applies the editor text to the survey. The text itself stays as typed (no re-format,
+  // caret untouched); invalid JSON is not applied and the survey keeps its last valid state.
   function applyEditorText() {
+    if (liveTimer) clearTimeout(liveTimer);
+    liveTimer = null;
     const check = validateRawJson(currentText);
-    if (check.syntaxError || !check.parsed) return false;
+    if (check.syntaxError || !check.parsed) {
+      updateGutterAndStatus();
+      return false;
+    }
+    applyingFromEditor = true;
+    try {
+      State.loadSurveyJSON(check.parsed, "Edit JSON", { source: "json" });
+    } finally {
+      applyingFromEditor = false;
+    }
     dirty = false;
-    State.loadSurveyJSON(check.parsed, "Apply JSON Editor", { source: "json" });
-    currentText = JSON.stringify(State.getSurveyJSON(), null, 2);
-    render(true);
+    updateGutterAndStatus();
     return true;
   }
 
@@ -9788,11 +9851,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       if (info && info.tab === "json") render(true);
     });
     State.on("survey:changed", function (info) {
+      if (applyingFromEditor) return;
       if (State.getActiveTab() === "json" && info && info.source !== "json") {
         render(true);
       }
     });
     State.on("survey:reloaded", function () {
+      if (applyingFromEditor) return;
       if (State.getActiveTab() === "json") render(true);
     });
     State.on("mode:changed", function () {
@@ -9805,6 +9870,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     render: render,
     validateRawJson: validateRawJson,
     applyEditorText: applyEditorText,
+    flushLiveApply: flushLiveApply,
     setRawTextForTest: function (txt) {
       currentText = txt;
       dirty = true;
@@ -10614,6 +10680,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   }
 
   function requestSurveyExport(customJsonText, customFilename, parsedOverride) {
+    if (SurveyEditor.JsonEditor) SurveyEditor.JsonEditor.flushLiveApply();
     State.flushDebouncedCommit();
     const json = parsedOverride || State.getSurveyJSON();
     const text = customJsonText !== undefined ? customJsonText : JSON.stringify(json, null, 2);
