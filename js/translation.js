@@ -167,9 +167,7 @@
 
     const filtered = entries.filter(function (entry) {
       if (pageFilter !== "all" && entry.pageName !== pageFilter) return false;
-      const defTxtRaw = entry.locStr.getLocaleText("") || "";
-      const isMatrixColText = entry.pathLabel.indexOf(".columns[") !== -1 && entry.propName === "text";
-      const defTxt = isMatrixColText && defTxtRaw === Schema.EMPTY_MATRIX_COL_TEXT ? "" : defTxtRaw;
+      const defTxt = entry.locStr.getLocaleText("") || "";
       const hasAnyLoc = activeLocales.some(function (loc) { return !!entry.locStr.getLocaleText(loc); });
       if (!showEmptyStrings && !defTxt && !hasAnyLoc) return false;
       if (untranslatedOnly && activeLocales.length > 0) {
@@ -242,9 +240,7 @@
       html += '<tr><td colspan="' + (2 + activeLocales.length) + '" class="sjs-ed-empty-cell">No matching localizable strings.</td></tr>';
     } else {
       filtered.forEach(function (entry, idx) {
-        const rawDefVal = entry.locStr.getLocaleText("") || "";
-        const isMatrixColText = entry.pathLabel.indexOf(".columns[") !== -1 && entry.propName === "text";
-        const defVal = isMatrixColText && rawDefVal === Schema.EMPTY_MATRIX_COL_TEXT ? "" : rawDefVal;
+        const defVal = entry.locStr.getLocaleText("") || "";
         html += '<tr data-tr-idx="' + idx + '">';
         html += '<td class="sjs-ed-sticky-col"><div class="sjs-ed-tr-path">' + Schema.escapeHtml(entry.pathLabel) + '</div><code class="sjs-ed-prop-key">' + Schema.escapeHtml(entry.propName) + "</code></td>";
         html += '<td><input type="text" class="sjs-ed-input sjs-ed-tr-cell" data-loc="" value="' + Schema.escapeHtml(defVal) + '"></td>';
@@ -322,17 +318,15 @@
       const entry = filtered[idx];
       const loc = inp.getAttribute("data-loc");
       if (!entry) return;
-      const isMatrixColText = entry.pathLabel.indexOf(".columns[") !== -1 && entry.propName === "text";
       const isRateValueText = entry.pathLabel.indexOf(".rateValues[") !== -1 && entry.propName === "text";
       inp.addEventListener("input", function () {
         if (isRateValueText && inp.value.trim() === "") {
           entry.locStr.setLocaleText(loc, undefined);
         } else {
-          const nextVal = loc === "" && isMatrixColText && inp.value.trim() === "" ? Schema.EMPTY_MATRIX_COL_TEXT : inp.value;
-          entry.locStr.setLocaleText(loc, nextVal);
+          entry.locStr.setLocaleText(loc, inp.value);
         }
         const effDef = entry.locStr.getLocaleText("") || "";
-        const hasDef = effDef !== "" && !(isMatrixColText && effDef === Schema.EMPTY_MATRIX_COL_TEXT);
+        const hasDef = effDef !== "";
         inp.classList.toggle("missing", !inp.value && hasDef);
         State.scheduleDebouncedCommit("Edit Translation");
       });

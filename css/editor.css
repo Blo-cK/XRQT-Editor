@@ -1141,6 +1141,56 @@ html, body {
   gap: 6px;
 }
 
+/* Small column titles above item rows (text / value) */
+.sjs-ed-item-head,
+.sjs-ed-pg-item-head {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ed-text-muted);
+  line-height: 1.2;
+}
+
+.sjs-ed-item-head-ind {
+  visibility: hidden;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.sjs-ed-item-head-ind > span {
+  height: 0;
+  border-top-width: 0;
+  border-bottom-width: 0;
+}
+
+.sjs-ed-item-head-txt,
+.sjs-ed-item-head-val {
+  flex: 1;
+  min-width: 60px;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sjs-ed-item-head-val {
+  max-width: 120px;
+}
+
+.sjs-ed-item-head-btn,
+.sjs-ed-pg-item-head-btn {
+  width: 26px;
+  flex-shrink: 0;
+}
+
+.sjs-ed-pg-item-head-col {
+  flex: 0 1 100%;
+  min-width: 0;
+  padding: 0 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sjs-ed-ind-radio {
   width: 14px;
   height: 14px;
@@ -1290,6 +1340,7 @@ html, body {
 
 .sjs-ed-mcol-th {
   min-width: 72px;
+  vertical-align: bottom !important;
 }
 
 .sjs-ed-matrix-table tbody tr:hover td {
@@ -1312,8 +1363,21 @@ html, body {
   min-width: 0;
 }
 
+/* Matrix row/column labels: wrap and grow so the full text stays visible
+   (height and word-based min-width are set in designer.js). */
+.sjs-ed-autogrow {
+  display: block;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
+}
+
 .sjs-ed-mcol-text {
-  min-width: 0;
+  min-width: 64px;
   width: 100%;
   text-align: center;
   font-weight: 600;
@@ -1337,10 +1401,19 @@ html, body {
 }
 
 .sjs-ed-mrow-text {
-  min-width: 0;
+  min-width: 64px;
   width: 100%;
   font-weight: 500;
   background: transparent;
+}
+
+.sjs-ed-mrow-text::placeholder {
+  color: var(--ed-text-muted);
+  opacity: 0.9;
+}
+
+.sjs-ed-mrow-text:focus::placeholder {
+  opacity: 0.4;
 }
 
 .sjs-ed-mrow-text:hover,

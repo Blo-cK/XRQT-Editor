@@ -425,16 +425,12 @@
 
   function openFastEntryModal(items, onApply, opts) {
     opts = opts || {};
-    const isMatrixCol = Boolean(opts.isMatrixCol);
     const isRatingItem = Boolean(opts.isRatingItem);
 
     const lines = (items || []).map(function (it) {
       const val = it.value !== undefined ? String(it.value) : "";
       const locTxt = Schema.getLocalizableString(it, "text");
       const rawTxt = locTxt ? (locTxt.getLocaleText("") || "") : (it.text !== undefined ? String(it.text) : "");
-      if (isMatrixCol && rawTxt === Schema.EMPTY_MATRIX_COL_TEXT) {
-        return val + "|";
-      }
       if (isRatingItem) {
         const cleanTxt = rawTxt.trim();
         return cleanTxt && cleanTxt !== val ? val + "|" + cleanTxt : val;
@@ -478,7 +474,7 @@
                   if (isRatingItem) {
                     return Schema.isCanonicalNumberString(line) ? Number(line) : line;
                   }
-                  return { value: line, text: line };
+                  return { value: line };
                 }
                 const vRaw = line.slice(0, pipeIdx).trim();
                 const tTrim = line.slice(pipeIdx + 1).trim();
@@ -493,11 +489,10 @@
                   return { value: finalVal, text: rawLabel };
                 }
                 if (tTrim === "") {
-                  return isMatrixCol
-                    ? { value: hasVal ? vParsed : "", text: Schema.EMPTY_MATRIX_COL_TEXT }
-                    : { value: hasVal ? vParsed : "" };
+                  return { value: hasVal ? vParsed : "" };
                 }
-                return { value: hasVal ? vParsed : tTrim, text: tTrim };
+                if (!hasVal) return { value: tTrim };
+                return String(vParsed) === tTrim ? { value: vParsed } : { value: vParsed, text: tTrim };
               });
             onApply(isRatingItem ? Schema.normalizeRateValues(parsed) : parsed);
           }

@@ -1301,6 +1301,56 @@ html, body {
   gap: 6px;
 }
 
+/* Small column titles above item rows (text / value) */
+.sjs-ed-item-head,
+.sjs-ed-pg-item-head {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ed-text-muted);
+  line-height: 1.2;
+}
+
+.sjs-ed-item-head-ind {
+  visibility: hidden;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.sjs-ed-item-head-ind > span {
+  height: 0;
+  border-top-width: 0;
+  border-bottom-width: 0;
+}
+
+.sjs-ed-item-head-txt,
+.sjs-ed-item-head-val {
+  flex: 1;
+  min-width: 60px;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sjs-ed-item-head-val {
+  max-width: 120px;
+}
+
+.sjs-ed-item-head-btn,
+.sjs-ed-pg-item-head-btn {
+  width: 26px;
+  flex-shrink: 0;
+}
+
+.sjs-ed-pg-item-head-col {
+  flex: 0 1 100%;
+  min-width: 0;
+  padding: 0 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sjs-ed-ind-radio {
   width: 14px;
   height: 14px;
@@ -1450,6 +1500,7 @@ html, body {
 
 .sjs-ed-mcol-th {
   min-width: 72px;
+  vertical-align: bottom !important;
 }
 
 .sjs-ed-matrix-table tbody tr:hover td {
@@ -1472,8 +1523,21 @@ html, body {
   min-width: 0;
 }
 
+/* Matrix row/column labels: wrap and grow so the full text stays visible
+   (height and word-based min-width are set in designer.js). */
+.sjs-ed-autogrow {
+  display: block;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
+}
+
 .sjs-ed-mcol-text {
-  min-width: 0;
+  min-width: 64px;
   width: 100%;
   text-align: center;
   font-weight: 600;
@@ -1497,10 +1561,19 @@ html, body {
 }
 
 .sjs-ed-mrow-text {
-  min-width: 0;
+  min-width: 64px;
   width: 100%;
   font-weight: 500;
   background: transparent;
+}
+
+.sjs-ed-mrow-text::placeholder {
+  color: var(--ed-text-muted);
+  opacity: 0.9;
+}
+
+.sjs-ed-mrow-text:focus::placeholder {
+  opacity: 0.4;
 }
 
 .sjs-ed-mrow-text:hover,
@@ -3374,8 +3447,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     }
   }
 
-  const EMPTY_MATRIX_COL_TEXT = " ";
-
   function createItemValue(clsName, props) {
     let it = Survey.Serializer.createClass(clsName || "itemvalue");
     if (!it) {
@@ -3391,48 +3462,41 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     return it;
   }
 
-  function getNextMatrixColumnValue(columns) {
+  // SurveyJS ItemValue: if `text` is not set, the `value` is displayed.
+  // The editor shows the value as placeholder and only stores an explicit text.
+  function getNextDefaultItemValue(items, prefix) {
     const used = new Set();
-    (columns || []).forEach(function (c) {
-      if (c && c.value !== undefined && c.value !== null) {
-        used.add(String(c.value));
+    (items || []).forEach(function (it) {
+      if (it && it.value !== undefined && it.value !== null) {
+        used.add(String(it.value));
       }
     });
-    let n = (columns ? columns.length : 0) + 1;
-    while (used.has(String(n))) {
+    let n = (items ? items.length : 0) + 1;
+    while (used.has(prefix + " " + n)) {
       n++;
     }
-    return n;
+    return prefix + " " + n;
   }
 
-  function getMatrixColumnDisplayLabel(col) {
-    if (!col) return "";
-    const locStr = getLocalizableString(col, "text");
-    const rawTxt = locStr
-      ? (locStr.getLocaleText("") || "")
-      : (col.text !== undefined && col.text !== null ? String(col.text) : "");
-    if (rawTxt !== "" && rawTxt.trim() === "") return "";
-    if (rawTxt !== "") return rawTxt;
-    if (typeof col.value === "number" || /^\d+$/.test(String(col.value !== undefined && col.value !== null ? col.value : ""))) {
-      return "";
+  function getItemExplicitText(item, propName) {
+    if (!item) return "";
+    const name = propName || "text";
+    const locStr = getLocalizableString(item, name);
+    if (locStr) {
+      const txt = locStr.getLocaleText("");
+      return txt !== undefined && txt !== null ? String(txt) : "";
     }
-    return col.value !== undefined && col.value !== null ? String(col.value) : "";
+    return "";
   }
 
-  function setMatrixColumnDisplayLabel(col, rawInput, colIndex) {
-    if (!col) return;
+  function setItemExplicitText(item, rawInput, propName) {
+    if (!item) return;
+    const name = propName || "text";
     const str = rawInput !== undefined && rawInput !== null ? String(rawInput) : "";
-    const locStr = getLocalizableString(col, "text");
-    if (str.trim() === "") {
-      if (col.value === undefined || col.value === null || String(col.value) === "") {
-        col.value = (typeof colIndex === "number" ? colIndex : 0) + 1;
-      }
-      if (locStr) locStr.setLocaleText("", EMPTY_MATRIX_COL_TEXT);
-      else col.text = EMPTY_MATRIX_COL_TEXT;
-    } else {
-      if (locStr) locStr.setLocaleText("", str);
-      else col.text = str;
-    }
+    const next = str.trim() === "" ? undefined : str;
+    const locStr = getLocalizableString(item, name);
+    if (locStr) locStr.setLocaleText("", next);
+    else item[name] = next;
   }
 
   function getNextRatingValue(items) {
@@ -3618,16 +3682,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       el.choices = ["item1", "item2", "item3"];
     } else if (type === "imagepicker" && (!el.choices || el.choices.length === 0)) {
       el.choices = [
-        { value: "option1", text: "Option 1", imageLink: makePlaceholderImageDataUri("Option 1", "#3b82f6") },
-        { value: "option2", text: "Option 2", imageLink: makePlaceholderImageDataUri("Option 2", "#10b981") }
+        { value: "Option 1", imageLink: makePlaceholderImageDataUri("Option 1", "#3b82f6") },
+        { value: "Option 2", imageLink: makePlaceholderImageDataUri("Option 2", "#10b981") }
       ];
       el.showLabel = true;
     } else if (type === "matrix") {
-      const colProp = Survey.Serializer.findProperty("matrix", "columns");
-      const clsName = (colProp && colProp.className) || "itemvalue";
-      el.columns = [1, 2, 3].map(function (n) {
-        return createItemValue(clsName, { value: n, text: EMPTY_MATRIX_COL_TEXT });
-      });
+      // Same defaults as SurveyJS Creator.
+      el.columns = ["Column 1", "Column 2", "Column 3"];
+      el.rows = ["Row 1", "Row 2"];
     } else if (type === "html" && !el.html) {
       el.html = "<p>Enter custom HTML content here...</p>";
     }
@@ -3884,10 +3946,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
             : null,
           columns: Array.isArray(el.columns)
             ? el.columns.map(function (c, cIdx) {
-                const lbl = getMatrixColumnDisplayLabel(c);
                 return {
                   name: c.name || c.value,
-                  title: c.title || lbl || c.name || String(cIdx + 1)
+                  title: c.title || c.text || c.name || String(cIdx + 1)
                 };
               })
             : null
@@ -4018,10 +4079,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     },
     createElement: createElement,
     createItemValue: createItemValue,
-    EMPTY_MATRIX_COL_TEXT: EMPTY_MATRIX_COL_TEXT,
-    getNextMatrixColumnValue: getNextMatrixColumnValue,
-    getMatrixColumnDisplayLabel: getMatrixColumnDisplayLabel,
-    setMatrixColumnDisplayLabel: setMatrixColumnDisplayLabel,
+    getNextDefaultItemValue: getNextDefaultItemValue,
+    getItemExplicitText: getItemExplicitText,
+    setItemExplicitText: setItemExplicitText,
     getNextRatingValue: getNextRatingValue,
     getFallbackRatingValue: getFallbackRatingValue,
     isCanonicalNumberString: isCanonicalNumberString,
@@ -5165,16 +5225,12 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function openFastEntryModal(items, onApply, opts) {
     opts = opts || {};
-    const isMatrixCol = Boolean(opts.isMatrixCol);
     const isRatingItem = Boolean(opts.isRatingItem);
 
     const lines = (items || []).map(function (it) {
       const val = it.value !== undefined ? String(it.value) : "";
       const locTxt = Schema.getLocalizableString(it, "text");
       const rawTxt = locTxt ? (locTxt.getLocaleText("") || "") : (it.text !== undefined ? String(it.text) : "");
-      if (isMatrixCol && rawTxt === Schema.EMPTY_MATRIX_COL_TEXT) {
-        return val + "|";
-      }
       if (isRatingItem) {
         const cleanTxt = rawTxt.trim();
         return cleanTxt && cleanTxt !== val ? val + "|" + cleanTxt : val;
@@ -5218,7 +5274,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
                   if (isRatingItem) {
                     return Schema.isCanonicalNumberString(line) ? Number(line) : line;
                   }
-                  return { value: line, text: line };
+                  return { value: line };
                 }
                 const vRaw = line.slice(0, pipeIdx).trim();
                 const tTrim = line.slice(pipeIdx + 1).trim();
@@ -5233,11 +5289,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
                   return { value: finalVal, text: rawLabel };
                 }
                 if (tTrim === "") {
-                  return isMatrixCol
-                    ? { value: hasVal ? vParsed : "", text: Schema.EMPTY_MATRIX_COL_TEXT }
-                    : { value: hasVal ? vParsed : "" };
+                  return { value: hasVal ? vParsed : "" };
                 }
-                return { value: hasVal ? vParsed : tTrim, text: tTrim };
+                if (!hasVal) return { value: tTrim };
+                return String(vParsed) === tTrim ? { value: vParsed } : { value: vParsed, text: tTrim };
               });
             onApply(isRatingItem ? Schema.normalizeRateValues(parsed) : parsed);
           }
@@ -5848,6 +5903,66 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     inp.style.width = Math.ceil(textW + extra + 2) + "px";
   }
 
+  // Matrix row/column labels: wrap at word boundaries and grow in height,
+  // so the complete text stays visible. The longest word sets the minimum
+  // width, so the table column widens instead of cutting words apart.
+  const MATRIX_LABEL_MAX_WORD_PX = 240;
+  function setMatrixLabelMinWidth(ta) {
+    if (!rateMeasureCtx) rateMeasureCtx = document.createElement("canvas").getContext("2d");
+    const cs = getComputedStyle(ta);
+    rateMeasureCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    let longest = 0;
+    (ta.value + " " + ta.placeholder).split(/\s+/).forEach(function (word) {
+      if (word) longest = Math.max(longest, rateMeasureCtx.measureText(word).width);
+    });
+    const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    ta.style.minWidth = "max(64px, " + Math.ceil(Math.min(longest, MATRIX_LABEL_MAX_WORD_PX) + extra + 2) + "px)";
+  }
+
+  function setMatrixLabelHeight(ta) {
+    ta.style.height = "auto";
+    const h = ta.scrollHeight;
+    if (h > 0) {
+      const cs = getComputedStyle(ta);
+      ta.style.height = Math.ceil(h + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + "px";
+    } else {
+      ta.style.height = "";
+    }
+  }
+
+  function autogrowMatrixLabels(bodyEl, changedTa) {
+    const all = bodyEl.querySelectorAll(".sjs-ed-autogrow");
+    if (changedTa) setMatrixLabelMinWidth(changedTa);
+    else all.forEach(setMatrixLabelMinWidth);
+    // Widths may shift for every column, so re-measure all heights afterwards.
+    all.forEach(setMatrixLabelHeight);
+  }
+
+  function initMatrixLabelAutogrow(bodyEl) {
+    const all = bodyEl.querySelectorAll(".sjs-ed-autogrow");
+    if (all.length === 0) return;
+    all.forEach(function (ta) {
+      // SurveyJS item texts are single-line: Enter leaves the field.
+      ta.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          ta.blur();
+        }
+      });
+    });
+    autogrowMatrixLabels(bodyEl);
+    const table = bodyEl.querySelector(".sjs-ed-matrix-table");
+    if (table && typeof ResizeObserver === "function") {
+      let lastWidth = -1;
+      new ResizeObserver(function (entries) {
+        const w = Math.round(entries[0].contentRect.width);
+        if (w === lastWidth) return;
+        lastWidth = w;
+        bodyEl.querySelectorAll(".sjs-ed-autogrow").forEach(setMatrixLabelHeight);
+      }).observe(table);
+    }
+  }
+
   function isDescendantOrSelf(containerObj, candidateName) {
     if (!containerObj) return false;
     if (containerObj.name === candidateName) return true;
@@ -5932,7 +6047,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += '<div class="sjs-ed-imgpicker-grid">';
       choices.forEach(function (ch, idx) {
         const val = ch.value !== undefined ? String(ch.value) : "";
-        const txt = getLocText(ch, "text");
+        const txt = Schema.getItemExplicitText(ch);
         const imgUrl = ch.imageLink || "";
         html += '<div class="sjs-ed-imgpicker-card" data-choice-idx="' + idx + '">';
         html += '<div class="sjs-ed-imgpicker-thumb">';
@@ -5942,7 +6057,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           html += '<span>No Image</span>';
         }
         html += "</div>";
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" placeholder="Label" value="' + Schema.escapeHtml(txt || val) + '">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" placeholder="' + Schema.escapeHtml(val) + '" value="' + Schema.escapeHtml(txt) + '" title="Display text (empty: value is shown)">';
         html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value" value="' + Schema.escapeHtml(val) + '">';
         html += '<div class="sjs-ed-imgpicker-actions">';
         html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-img" placeholder="Image URL or Base64..." value="' + Schema.escapeHtml(imgUrl) + '">';
@@ -5952,18 +6067,29 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       });
       html += "</div>";
     } else {
+      function getChoiceIndicator(idx) {
+        if (type === "checkbox") return '<span class="sjs-ed-ind-check"></span>';
+        if (type === "dropdown" || type === "tagbox") return '<span class="sjs-ed-ind-num">' + (idx + 1) + ".</span>";
+        if (type === "ranking") return '<span class="sjs-ed-ind-rank">::</span>';
+        if (type === "buttongroup") return '<span class="sjs-ed-ind-btn">[ ]</span>';
+        return '<span class="sjs-ed-ind-radio"></span>';
+      }
+      if (choices.length > 0) {
+        html += '<div class="sjs-ed-choice-row sjs-ed-item-head" aria-hidden="true">';
+        html += '<span class="sjs-ed-item-head-ind">' + getChoiceIndicator(0) + "</span>";
+        html += '<span class="sjs-ed-item-head-txt">Display text</span>';
+        html += '<span class="sjs-ed-item-head-val">Value</span>';
+        html += '<span class="sjs-ed-item-head-btn"></span>';
+        html += "</div>";
+      }
       choices.forEach(function (ch, idx) {
         const val = ch.value !== undefined ? String(ch.value) : "";
-        const txt = getLocText(ch, "text");
-        let indicator = '<span class="sjs-ed-ind-radio"></span>';
-        if (type === "checkbox") indicator = '<span class="sjs-ed-ind-check"></span>';
-        else if (type === "dropdown" || type === "tagbox") indicator = '<span class="sjs-ed-ind-num">' + (idx + 1) + ".</span>";
-        else if (type === "ranking") indicator = '<span class="sjs-ed-ind-rank">::</span>';
-        else if (type === "buttongroup") indicator = '<span class="sjs-ed-ind-btn">[ ]</span>';
+        const txt = Schema.getItemExplicitText(ch);
+        const indicator = getChoiceIndicator(idx);
 
         html += '<div class="sjs-ed-choice-row" data-choice-idx="' + idx + '">';
         html += indicator;
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" value="' + Schema.escapeHtml(txt || val) + '" placeholder="Display text">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(val) + '" title="Display text (empty: value is shown)">';
         html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" value="' + Schema.escapeHtml(val) + '" placeholder="value" title="Stored JSON value">';
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-choice-del" title="Delete choice">' + Icons.ui("trash") + "</button>";
         html += "</div>";
@@ -6006,19 +6132,22 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     cols.forEach(function (col, cIdx) {
       if (type === "matrix") {
         const colNum = String(cIdx + 1);
-        const txt = Schema.getMatrixColumnDisplayLabel(col);
+        const colVal = col.value !== undefined && col.value !== null ? String(col.value) : "";
+        const txt = Schema.getItemExplicitText(col);
         html += '<th class="sjs-ed-mcol-th" data-mcol-idx="' + cIdx + '">';
         html += '<div class="sjs-ed-mhead-cell">';
         html +=
-          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-mcol-text" value="' +
-          Schema.escapeHtml(txt) +
-          '" placeholder="' +
-          colNum +
+          '<textarea rows="1" spellcheck="false" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mcol-text" placeholder="' +
+          Schema.escapeHtml(colVal) +
           '" title="Column ' +
           colNum +
-          ' label (optional)" aria-label="Column ' +
+          ' text (empty: value &quot;' +
+          Schema.escapeHtml(colVal) +
+          '&quot; is shown)" aria-label="Column ' +
           colNum +
-          ' label">';
+          ' text">' +
+          Schema.escapeHtml(txt) +
+          "</textarea>";
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mcol-del" title="Remove column">' + Icons.ui("close") + "</button>";
         html += "</div></th>";
       } else {
@@ -6047,15 +6176,21 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += "</tr>";
     } else {
       rows.forEach(function (r, rIdx) {
-        const rVal = r.value !== undefined ? String(r.value) : "";
-        const rTxt = getLocText(r, "text") || rVal;
+        const rVal = r.value !== undefined && r.value !== null ? String(r.value) : "";
+        const rTxt = Schema.getItemExplicitText(r);
         html += '<tr data-mrow-idx="' + rIdx + '"><td class="sjs-ed-mrow-td"><div class="sjs-ed-mrow-cell">';
         html +=
-          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-mrow-text" value="' +
-          Schema.escapeHtml(rTxt) +
-          '" placeholder="Row ' +
+          '<textarea rows="1" spellcheck="false" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mrow-text" placeholder="' +
+          Schema.escapeHtml(rVal) +
+          '" title="Row ' +
           (rIdx + 1) +
-          '">';
+          ' text (empty: value &quot;' +
+          Schema.escapeHtml(rVal) +
+          '&quot; is shown)" aria-label="Row ' +
+          (rIdx + 1) +
+          ' text">' +
+          Schema.escapeHtml(rTxt) +
+          "</textarea>";
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mrow-del" title="Remove row">' + Icons.ui("close") + "</button>";
         html += "</div></td>";
         cols.forEach(function (col) {
@@ -6090,9 +6225,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const items = el.items || [];
     let html = '<div class="sjs-ed-q-body sjs-ed-mt-body">';
     items.forEach(function (it, idx) {
-      const lbl = getLocText(it, "title") || it.name;
+      const lbl = Schema.getItemExplicitText(it, "title");
       html += '<div class="sjs-ed-mt-row" data-mt-idx="' + idx + '">';
-      html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mt-title" value="' + Schema.escapeHtml(lbl) + '" placeholder="Label">';
+      html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mt-title" value="' + Schema.escapeHtml(lbl) + '" placeholder="' + Schema.escapeHtml(it.name) + '" title="Title (empty: name is shown)">';
       html += '<span class="sjs-ed-mock-input sjs-ed-mt-mock">' + Schema.escapeHtml(it.placeholder || it.inputType || "text") + "</span>";
       html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-mt-config" data-mt-name="' + Schema.escapeHtml(it.name) + '">Props</button>';
       html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mt-del" title="Remove item">' + Icons.ui("trash") + "</button>";
@@ -7025,12 +7160,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
       if (txtIn) {
         txtIn.addEventListener("input", function () {
-          const prevTxt = getLocText(item, "text") || String(item.value);
-          setLocText(item, "text", txtIn.value);
-          if (String(item.value) === prevTxt && valIn) {
-            item.value = txtIn.value;
-            valIn.value = txtIn.value;
-          }
+          Schema.setItemExplicitText(item, txtIn.value);
           State.scheduleDebouncedCommit("Edit Choice");
         });
         txtIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -7038,6 +7168,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       if (valIn) {
         valIn.addEventListener("input", function () {
           item.value = valIn.value;
+          if (txtIn) txtIn.placeholder = valIn.value;
           State.scheduleDebouncedCommit("Edit Choice Value");
         });
         valIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -7059,18 +7190,16 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const addChoiceBtn = bodyEl.querySelector(".sjs-ed-add-choice");
     if (addChoiceBtn) {
       addChoiceBtn.addEventListener("click", function () {
-        const nextNum = (el.choices ? el.choices.length : 0) + 1;
-        const val = "item" + nextNum;
         if (el.getType() === "imagepicker") {
+          const imgVal = Schema.getNextDefaultItemValue(el.choices, "Option");
           el.choices.push(
             Schema.createItemValue("imageitemvalue", {
-              value: val,
-              text: "Option " + nextNum,
-              imageLink: Schema.makePlaceholderImageDataUri("Option " + nextNum, "#6366f1")
+              value: imgVal,
+              imageLink: Schema.makePlaceholderImageDataUri(imgVal, "#6366f1")
             })
           );
         } else {
-          el.choices.push(new Survey.ItemValue(val));
+          el.choices.push(new Survey.ItemValue(Schema.getNextDefaultItemValue(el.choices, "Item")));
         }
         State.commitChange("Add Choice");
       });
@@ -7151,7 +7280,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       if (!col) return;
       const inp = th.querySelector(".sjs-ed-mcol-text");
       inp.addEventListener("input", function () {
-        Schema.setMatrixColumnDisplayLabel(col, inp.value, idx);
+        Schema.setItemExplicitText(col, inp.value);
+        autogrowMatrixLabels(bodyEl, inp);
         State.scheduleDebouncedCommit("Edit Matrix Column");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -7188,7 +7318,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       if (!row) return;
       const inp = tr.querySelector(".sjs-ed-mrow-text");
       inp.addEventListener("input", function () {
-        setLocText(row, "text", inp.value);
+        Schema.setItemExplicitText(row, inp.value);
+        autogrowMatrixLabels(bodyEl, inp);
         State.scheduleDebouncedCommit("Edit Matrix Row");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -7198,6 +7329,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       });
     });
 
+    initMatrixLabelAutogrow(bodyEl);
+
     const addMCol = bodyEl.querySelector(".sjs-ed-add-mcol");
     if (addMCol) {
       addMCol.addEventListener("click", function () {
@@ -7206,8 +7339,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           const clsName = (colProp && colProp.className) || "itemvalue";
           el.columns.push(
             Schema.createItemValue(clsName, {
-              value: Schema.getNextMatrixColumnValue(el.columns),
-              text: Schema.EMPTY_MATRIX_COL_TEXT
+              value: Schema.getNextDefaultItemValue(el.columns, "Column")
             })
           );
         } else {
@@ -7221,8 +7353,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const addMRow = bodyEl.querySelector(".sjs-ed-add-mrow");
     if (addMRow) {
       addMRow.addEventListener("click", function () {
-        const n = (el.rows ? el.rows.length : 0) + 1;
-        el.rows.push(new Survey.ItemValue("Row " + n));
+        el.rows.push(new Survey.ItemValue(Schema.getNextDefaultItemValue(el.rows, "Row")));
         State.commitChange("Add Matrix Row");
       });
     }
@@ -7234,7 +7365,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       if (!item) return;
       const inp = row.querySelector(".sjs-ed-mt-title");
       inp.addEventListener("input", function () {
-        setLocText(item, "title", inp.value);
+        Schema.setItemExplicitText(item, inp.value, "title");
         State.scheduleDebouncedCommit("Edit Text Item");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -7251,7 +7382,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     if (addMtBtn) {
       addMtBtn.addEventListener("click", function () {
         const n = (el.items ? el.items.length : 0) + 1;
-        el.addItem("text" + n, "Item " + n);
+        el.addItem("text" + n);
         State.commitChange("Add Text Item");
       });
     }
@@ -7400,7 +7531,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     let html = '<p class="sjs-ed-help-text">Override displayed text for individual matrix cells (optional).</p>';
     html += '<div class="sjs-ed-matrix-scroll"><table class="sjs-ed-matrix-table"><thead><tr><th>Row \\ Col</th>';
     cols.forEach(function (c, cIdx) {
-      html += "<th>" + Schema.escapeHtml(Schema.getMatrixColumnDisplayLabel(c) || String(cIdx + 1)) + "</th>";
+      html += "<th>" + Schema.escapeHtml(c.text || String(cIdx + 1)) + "</th>";
     });
     html += "</tr></thead><tbody>";
     rows.forEach(function (r, rIdx) {
@@ -7468,17 +7599,29 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       (obj && obj.getType && obj.getType() === "rating" && prop.name === "rateValues");
     const isNumericItem = isMatrixCol || isRatingItem;
 
+    if (items.length > 0) {
+      const head = document.createElement("div");
+      head.className = "sjs-ed-pg-item-row sjs-ed-pg-item-head";
+      head.setAttribute("aria-hidden", "true");
+      head.innerHTML =
+        '<span class="sjs-ed-pg-item-head-col">Value</span>' +
+        '<span class="sjs-ed-pg-item-head-col">Display text</span>' +
+        (isImage ? '<span class="sjs-ed-pg-item-head-col">Image</span>' : "") +
+        '<span class="sjs-ed-pg-item-head-btn"></span><span class="sjs-ed-pg-item-head-btn"></span>';
+      wrap.appendChild(head);
+    }
+
     items.forEach(function (it, idx) {
       const row = document.createElement("div");
       row.className = "sjs-ed-pg-item-row";
       const val = it.value !== undefined ? String(it.value) : "";
-      const txtLoc = Schema.getLocalizableString(it, "text");
-      const rawTxt = txtLoc ? (txtLoc.getLocaleText("") || "") : (it.text || "");
-      const txt = isMatrixCol ? Schema.getMatrixColumnDisplayLabel(it) : (isRatingItem && rawTxt.trim() === "" ? "" : rawTxt);
+      const rawTxt = Schema.getItemExplicitText(it);
+      const txt = isRatingItem && rawTxt.trim() === "" ? "" : rawTxt;
       const valPlaceholder = isRatingItem ? "value (e.g. 1)" : "value";
       const valTitle = isRatingItem ? ' title="Stored value (e.g. 1, 2, 3)"' : "";
-      const txtPlaceholder = isMatrixCol ? "#" + (idx + 1) + " (unnamed)" : (isRatingItem ? "label (optional)" : "text");
-      const txtTitle = isRatingItem ? ' title="Optional display text (leave blank to show value)"' : "";
+      // SurveyJS shows the value when no text is set, so the value is the placeholder.
+      const txtPlaceholder = isRatingItem ? "label (optional)" : (val || "text");
+      const txtTitle = ' title="Optional display text (leave blank to show value)"';
 
       row.innerHTML =
         '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(valPlaceholder) + '"' + valTitle + ">" +
@@ -7499,6 +7642,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           it.value = Schema.isCanonicalNumberString(trimmed) ? Number(trimmed) : trimmed;
         } else {
           it.value = isNumericItem && /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : rawV;
+          txtIn.placeholder = rawV || "text";
         }
         State.scheduleDebouncedCommit("Edit " + prop.name + " value");
       });
@@ -7519,17 +7663,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       });
 
       txtIn.addEventListener("input", function () {
-        if (isMatrixCol) {
-          Schema.setMatrixColumnDisplayLabel(it, txtIn.value, idx);
-        } else if (isRatingItem) {
-          const nextTxt = txtIn.value.trim() === "" ? undefined : txtIn.value;
-          if (txtLoc) txtLoc.setLocaleText("", nextTxt);
-          else it.text = nextTxt;
-        } else {
-          const nextTxt = txtIn.value === "" ? undefined : txtIn.value;
-          if (txtLoc) txtLoc.setLocaleText("", nextTxt);
-          else it.text = nextTxt;
-        }
+        Schema.setItemExplicitText(it, txtIn.value);
         State.scheduleDebouncedCommit("Edit " + prop.name + " text");
       });
       txtIn.addEventListener("blur", function () {
@@ -7572,16 +7706,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     addBtn.className = "sjs-ed-btn-xs";
     addBtn.innerHTML = Icons.ui("plus") + " Add Item";
     addBtn.addEventListener("click", function () {
-      const nextN = (obj[prop.name] ? obj[prop.name].length : 0) + 1;
       const clsName = prop.className || "itemvalue";
-      const initProps = isMatrixCol
-        ? { value: Schema.getNextMatrixColumnValue(obj[prop.name]), text: Schema.EMPTY_MATRIX_COL_TEXT }
-        : isRatingItem
-          ? { value: Schema.getNextRatingValue(obj[prop.name]) }
-          : { value: "item" + nextN, text: "Item " + nextN };
+      // Same default values as SurveyJS Creator ("Column 1", "Row 1", "Item 1"); no explicit text.
+      const defaultPrefix = isImage ? "Option" : isMatrixCol ? "Column" : prop.name === "rows" ? "Row" : "Item";
+      const initProps = isRatingItem
+        ? { value: Schema.getNextRatingValue(obj[prop.name]) }
+        : { value: Schema.getNextDefaultItemValue(obj[prop.name], defaultPrefix) };
       if (isImage) {
-        initProps.text = "Option " + nextN;
-        initProps.imageLink = Schema.makePlaceholderImageDataUri("Option " + nextN, "#0ea5e9");
+        initProps.imageLink = Schema.makePlaceholderImageDataUri(initProps.value, "#0ea5e9");
       }
       const newIt = Schema.createItemValue(clsName, initProps);
       obj[prop.name].push(newIt);
@@ -7598,7 +7730,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         Modals.openFastEntryModal(obj[prop.name] || [], function (parsed) {
           obj[prop.name] = parsed;
           State.commitChange("Bulk Edit " + prop.name);
-        }, { isMatrixCol: isMatrixCol, isRatingItem: isRatingItem });
+        }, { isRatingItem: isRatingItem });
       });
       actRow.appendChild(fastBtn);
     }
@@ -9731,9 +9863,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
     const filtered = entries.filter(function (entry) {
       if (pageFilter !== "all" && entry.pageName !== pageFilter) return false;
-      const defTxtRaw = entry.locStr.getLocaleText("") || "";
-      const isMatrixColText = entry.pathLabel.indexOf(".columns[") !== -1 && entry.propName === "text";
-      const defTxt = isMatrixColText && defTxtRaw === Schema.EMPTY_MATRIX_COL_TEXT ? "" : defTxtRaw;
+      const defTxt = entry.locStr.getLocaleText("") || "";
       const hasAnyLoc = activeLocales.some(function (loc) { return !!entry.locStr.getLocaleText(loc); });
       if (!showEmptyStrings && !defTxt && !hasAnyLoc) return false;
       if (untranslatedOnly && activeLocales.length > 0) {
@@ -9806,9 +9936,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += '<tr><td colspan="' + (2 + activeLocales.length) + '" class="sjs-ed-empty-cell">No matching localizable strings.</td></tr>';
     } else {
       filtered.forEach(function (entry, idx) {
-        const rawDefVal = entry.locStr.getLocaleText("") || "";
-        const isMatrixColText = entry.pathLabel.indexOf(".columns[") !== -1 && entry.propName === "text";
-        const defVal = isMatrixColText && rawDefVal === Schema.EMPTY_MATRIX_COL_TEXT ? "" : rawDefVal;
+        const defVal = entry.locStr.getLocaleText("") || "";
         html += '<tr data-tr-idx="' + idx + '">';
         html += '<td class="sjs-ed-sticky-col"><div class="sjs-ed-tr-path">' + Schema.escapeHtml(entry.pathLabel) + '</div><code class="sjs-ed-prop-key">' + Schema.escapeHtml(entry.propName) + "</code></td>";
         html += '<td><input type="text" class="sjs-ed-input sjs-ed-tr-cell" data-loc="" value="' + Schema.escapeHtml(defVal) + '"></td>';
@@ -9886,17 +10014,15 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const entry = filtered[idx];
       const loc = inp.getAttribute("data-loc");
       if (!entry) return;
-      const isMatrixColText = entry.pathLabel.indexOf(".columns[") !== -1 && entry.propName === "text";
       const isRateValueText = entry.pathLabel.indexOf(".rateValues[") !== -1 && entry.propName === "text";
       inp.addEventListener("input", function () {
         if (isRateValueText && inp.value.trim() === "") {
           entry.locStr.setLocaleText(loc, undefined);
         } else {
-          const nextVal = loc === "" && isMatrixColText && inp.value.trim() === "" ? Schema.EMPTY_MATRIX_COL_TEXT : inp.value;
-          entry.locStr.setLocaleText(loc, nextVal);
+          entry.locStr.setLocaleText(loc, inp.value);
         }
         const effDef = entry.locStr.getLocaleText("") || "";
-        const hasDef = effDef !== "" && !(isMatrixColText && effDef === Schema.EMPTY_MATRIX_COL_TEXT);
+        const hasDef = effDef !== "";
         inp.classList.toggle("missing", !inp.value && hasDef);
         State.scheduleDebouncedCommit("Edit Translation");
       });

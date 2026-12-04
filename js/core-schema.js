@@ -571,8 +571,6 @@
     }
   }
 
-  const EMPTY_MATRIX_COL_TEXT = " ";
-
   function createItemValue(clsName, props) {
     let it = Survey.Serializer.createClass(clsName || "itemvalue");
     if (!it) {
@@ -588,48 +586,41 @@
     return it;
   }
 
-  function getNextMatrixColumnValue(columns) {
+  // SurveyJS ItemValue: if `text` is not set, the `value` is displayed.
+  // The editor shows the value as placeholder and only stores an explicit text.
+  function getNextDefaultItemValue(items, prefix) {
     const used = new Set();
-    (columns || []).forEach(function (c) {
-      if (c && c.value !== undefined && c.value !== null) {
-        used.add(String(c.value));
+    (items || []).forEach(function (it) {
+      if (it && it.value !== undefined && it.value !== null) {
+        used.add(String(it.value));
       }
     });
-    let n = (columns ? columns.length : 0) + 1;
-    while (used.has(String(n))) {
+    let n = (items ? items.length : 0) + 1;
+    while (used.has(prefix + " " + n)) {
       n++;
     }
-    return n;
+    return prefix + " " + n;
   }
 
-  function getMatrixColumnDisplayLabel(col) {
-    if (!col) return "";
-    const locStr = getLocalizableString(col, "text");
-    const rawTxt = locStr
-      ? (locStr.getLocaleText("") || "")
-      : (col.text !== undefined && col.text !== null ? String(col.text) : "");
-    if (rawTxt !== "" && rawTxt.trim() === "") return "";
-    if (rawTxt !== "") return rawTxt;
-    if (typeof col.value === "number" || /^\d+$/.test(String(col.value !== undefined && col.value !== null ? col.value : ""))) {
-      return "";
+  function getItemExplicitText(item, propName) {
+    if (!item) return "";
+    const name = propName || "text";
+    const locStr = getLocalizableString(item, name);
+    if (locStr) {
+      const txt = locStr.getLocaleText("");
+      return txt !== undefined && txt !== null ? String(txt) : "";
     }
-    return col.value !== undefined && col.value !== null ? String(col.value) : "";
+    return "";
   }
 
-  function setMatrixColumnDisplayLabel(col, rawInput, colIndex) {
-    if (!col) return;
+  function setItemExplicitText(item, rawInput, propName) {
+    if (!item) return;
+    const name = propName || "text";
     const str = rawInput !== undefined && rawInput !== null ? String(rawInput) : "";
-    const locStr = getLocalizableString(col, "text");
-    if (str.trim() === "") {
-      if (col.value === undefined || col.value === null || String(col.value) === "") {
-        col.value = (typeof colIndex === "number" ? colIndex : 0) + 1;
-      }
-      if (locStr) locStr.setLocaleText("", EMPTY_MATRIX_COL_TEXT);
-      else col.text = EMPTY_MATRIX_COL_TEXT;
-    } else {
-      if (locStr) locStr.setLocaleText("", str);
-      else col.text = str;
-    }
+    const next = str.trim() === "" ? undefined : str;
+    const locStr = getLocalizableString(item, name);
+    if (locStr) locStr.setLocaleText("", next);
+    else item[name] = next;
   }
 
   function getNextRatingValue(items) {
@@ -815,16 +806,14 @@
       el.choices = ["item1", "item2", "item3"];
     } else if (type === "imagepicker" && (!el.choices || el.choices.length === 0)) {
       el.choices = [
-        { value: "option1", text: "Option 1", imageLink: makePlaceholderImageDataUri("Option 1", "#3b82f6") },
-        { value: "option2", text: "Option 2", imageLink: makePlaceholderImageDataUri("Option 2", "#10b981") }
+        { value: "Option 1", imageLink: makePlaceholderImageDataUri("Option 1", "#3b82f6") },
+        { value: "Option 2", imageLink: makePlaceholderImageDataUri("Option 2", "#10b981") }
       ];
       el.showLabel = true;
     } else if (type === "matrix") {
-      const colProp = Survey.Serializer.findProperty("matrix", "columns");
-      const clsName = (colProp && colProp.className) || "itemvalue";
-      el.columns = [1, 2, 3].map(function (n) {
-        return createItemValue(clsName, { value: n, text: EMPTY_MATRIX_COL_TEXT });
-      });
+      // Same defaults as SurveyJS Creator.
+      el.columns = ["Column 1", "Column 2", "Column 3"];
+      el.rows = ["Row 1", "Row 2"];
     } else if (type === "html" && !el.html) {
       el.html = "<p>Enter custom HTML content here...</p>";
     }
@@ -1081,10 +1070,9 @@
             : null,
           columns: Array.isArray(el.columns)
             ? el.columns.map(function (c, cIdx) {
-                const lbl = getMatrixColumnDisplayLabel(c);
                 return {
                   name: c.name || c.value,
-                  title: c.title || lbl || c.name || String(cIdx + 1)
+                  title: c.title || c.text || c.name || String(cIdx + 1)
                 };
               })
             : null
@@ -1215,10 +1203,9 @@
     },
     createElement: createElement,
     createItemValue: createItemValue,
-    EMPTY_MATRIX_COL_TEXT: EMPTY_MATRIX_COL_TEXT,
-    getNextMatrixColumnValue: getNextMatrixColumnValue,
-    getMatrixColumnDisplayLabel: getMatrixColumnDisplayLabel,
-    setMatrixColumnDisplayLabel: setMatrixColumnDisplayLabel,
+    getNextDefaultItemValue: getNextDefaultItemValue,
+    getItemExplicitText: getItemExplicitText,
+    setItemExplicitText: setItemExplicitText,
     getNextRatingValue: getNextRatingValue,
     getFallbackRatingValue: getFallbackRatingValue,
     isCanonicalNumberString: isCanonicalNumberString,

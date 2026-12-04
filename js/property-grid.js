@@ -85,7 +85,7 @@
     let html = '<p class="sjs-ed-help-text">Override displayed text for individual matrix cells (optional).</p>';
     html += '<div class="sjs-ed-matrix-scroll"><table class="sjs-ed-matrix-table"><thead><tr><th>Row \\ Col</th>';
     cols.forEach(function (c, cIdx) {
-      html += "<th>" + Schema.escapeHtml(Schema.getMatrixColumnDisplayLabel(c) || String(cIdx + 1)) + "</th>";
+      html += "<th>" + Schema.escapeHtml(c.text || String(cIdx + 1)) + "</th>";
     });
     html += "</tr></thead><tbody>";
     rows.forEach(function (r, rIdx) {
@@ -153,17 +153,29 @@
       (obj && obj.getType && obj.getType() === "rating" && prop.name === "rateValues");
     const isNumericItem = isMatrixCol || isRatingItem;
 
+    if (items.length > 0) {
+      const head = document.createElement("div");
+      head.className = "sjs-ed-pg-item-row sjs-ed-pg-item-head";
+      head.setAttribute("aria-hidden", "true");
+      head.innerHTML =
+        '<span class="sjs-ed-pg-item-head-col">Value</span>' +
+        '<span class="sjs-ed-pg-item-head-col">Display text</span>' +
+        (isImage ? '<span class="sjs-ed-pg-item-head-col">Image</span>' : "") +
+        '<span class="sjs-ed-pg-item-head-btn"></span><span class="sjs-ed-pg-item-head-btn"></span>';
+      wrap.appendChild(head);
+    }
+
     items.forEach(function (it, idx) {
       const row = document.createElement("div");
       row.className = "sjs-ed-pg-item-row";
       const val = it.value !== undefined ? String(it.value) : "";
-      const txtLoc = Schema.getLocalizableString(it, "text");
-      const rawTxt = txtLoc ? (txtLoc.getLocaleText("") || "") : (it.text || "");
-      const txt = isMatrixCol ? Schema.getMatrixColumnDisplayLabel(it) : (isRatingItem && rawTxt.trim() === "" ? "" : rawTxt);
+      const rawTxt = Schema.getItemExplicitText(it);
+      const txt = isRatingItem && rawTxt.trim() === "" ? "" : rawTxt;
       const valPlaceholder = isRatingItem ? "value (e.g. 1)" : "value";
       const valTitle = isRatingItem ? ' title="Stored value (e.g. 1, 2, 3)"' : "";
-      const txtPlaceholder = isMatrixCol ? "#" + (idx + 1) + " (unnamed)" : (isRatingItem ? "label (optional)" : "text");
-      const txtTitle = isRatingItem ? ' title="Optional display text (leave blank to show value)"' : "";
+      // SurveyJS shows the value when no text is set, so the value is the placeholder.
+      const txtPlaceholder = isRatingItem ? "label (optional)" : (val || "text");
+      const txtTitle = ' title="Optional display text (leave blank to show value)"';
 
       row.innerHTML =
         '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(valPlaceholder) + '"' + valTitle + ">" +
@@ -184,6 +196,7 @@
           it.value = Schema.isCanonicalNumberString(trimmed) ? Number(trimmed) : trimmed;
         } else {
           it.value = isNumericItem && /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : rawV;
+          txtIn.placeholder = rawV || "text";
         }
         State.scheduleDebouncedCommit("Edit " + prop.name + " value");
       });
@@ -204,17 +217,7 @@
       });
 
       txtIn.addEventListener("input", function () {
-        if (isMatrixCol) {
-          Schema.setMatrixColumnDisplayLabel(it, txtIn.value, idx);
-        } else if (isRatingItem) {
-          const nextTxt = txtIn.value.trim() === "" ? undefined : txtIn.value;
-          if (txtLoc) txtLoc.setLocaleText("", nextTxt);
-          else it.text = nextTxt;
-        } else {
-          const nextTxt = txtIn.value === "" ? undefined : txtIn.value;
-          if (txtLoc) txtLoc.setLocaleText("", nextTxt);
-          else it.text = nextTxt;
-        }
+        Schema.setItemExplicitText(it, txtIn.value);
         State.scheduleDebouncedCommit("Edit " + prop.name + " text");
       });
       txtIn.addEventListener("blur", function () {
@@ -257,16 +260,14 @@
     addBtn.className = "sjs-ed-btn-xs";
     addBtn.innerHTML = Icons.ui("plus") + " Add Item";
     addBtn.addEventListener("click", function () {
-      const nextN = (obj[prop.name] ? obj[prop.name].length : 0) + 1;
       const clsName = prop.className || "itemvalue";
-      const initProps = isMatrixCol
-        ? { value: Schema.getNextMatrixColumnValue(obj[prop.name]), text: Schema.EMPTY_MATRIX_COL_TEXT }
-        : isRatingItem
-          ? { value: Schema.getNextRatingValue(obj[prop.name]) }
-          : { value: "item" + nextN, text: "Item " + nextN };
+      // Same default values as SurveyJS Creator ("Column 1", "Row 1", "Item 1"); no explicit text.
+      const defaultPrefix = isImage ? "Option" : isMatrixCol ? "Column" : prop.name === "rows" ? "Row" : "Item";
+      const initProps = isRatingItem
+        ? { value: Schema.getNextRatingValue(obj[prop.name]) }
+        : { value: Schema.getNextDefaultItemValue(obj[prop.name], defaultPrefix) };
       if (isImage) {
-        initProps.text = "Option " + nextN;
-        initProps.imageLink = Schema.makePlaceholderImageDataUri("Option " + nextN, "#0ea5e9");
+        initProps.imageLink = Schema.makePlaceholderImageDataUri(initProps.value, "#0ea5e9");
       }
       const newIt = Schema.createItemValue(clsName, initProps);
       obj[prop.name].push(newIt);
@@ -283,7 +284,7 @@
         Modals.openFastEntryModal(obj[prop.name] || [], function (parsed) {
           obj[prop.name] = parsed;
           State.commitChange("Bulk Edit " + prop.name);
-        }, { isMatrixCol: isMatrixCol, isRatingItem: isRatingItem });
+        }, { isRatingItem: isRatingItem });
       });
       actRow.appendChild(fastBtn);
     }

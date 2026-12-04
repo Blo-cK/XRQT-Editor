@@ -199,6 +199,66 @@
     inp.style.width = Math.ceil(textW + extra + 2) + "px";
   }
 
+  // Matrix row/column labels: wrap at word boundaries and grow in height,
+  // so the complete text stays visible. The longest word sets the minimum
+  // width, so the table column widens instead of cutting words apart.
+  const MATRIX_LABEL_MAX_WORD_PX = 240;
+  function setMatrixLabelMinWidth(ta) {
+    if (!rateMeasureCtx) rateMeasureCtx = document.createElement("canvas").getContext("2d");
+    const cs = getComputedStyle(ta);
+    rateMeasureCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    let longest = 0;
+    (ta.value + " " + ta.placeholder).split(/\s+/).forEach(function (word) {
+      if (word) longest = Math.max(longest, rateMeasureCtx.measureText(word).width);
+    });
+    const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    ta.style.minWidth = "max(64px, " + Math.ceil(Math.min(longest, MATRIX_LABEL_MAX_WORD_PX) + extra + 2) + "px)";
+  }
+
+  function setMatrixLabelHeight(ta) {
+    ta.style.height = "auto";
+    const h = ta.scrollHeight;
+    if (h > 0) {
+      const cs = getComputedStyle(ta);
+      ta.style.height = Math.ceil(h + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + "px";
+    } else {
+      ta.style.height = "";
+    }
+  }
+
+  function autogrowMatrixLabels(bodyEl, changedTa) {
+    const all = bodyEl.querySelectorAll(".sjs-ed-autogrow");
+    if (changedTa) setMatrixLabelMinWidth(changedTa);
+    else all.forEach(setMatrixLabelMinWidth);
+    // Widths may shift for every column, so re-measure all heights afterwards.
+    all.forEach(setMatrixLabelHeight);
+  }
+
+  function initMatrixLabelAutogrow(bodyEl) {
+    const all = bodyEl.querySelectorAll(".sjs-ed-autogrow");
+    if (all.length === 0) return;
+    all.forEach(function (ta) {
+      // SurveyJS item texts are single-line: Enter leaves the field.
+      ta.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          ta.blur();
+        }
+      });
+    });
+    autogrowMatrixLabels(bodyEl);
+    const table = bodyEl.querySelector(".sjs-ed-matrix-table");
+    if (table && typeof ResizeObserver === "function") {
+      let lastWidth = -1;
+      new ResizeObserver(function (entries) {
+        const w = Math.round(entries[0].contentRect.width);
+        if (w === lastWidth) return;
+        lastWidth = w;
+        bodyEl.querySelectorAll(".sjs-ed-autogrow").forEach(setMatrixLabelHeight);
+      }).observe(table);
+    }
+  }
+
   function isDescendantOrSelf(containerObj, candidateName) {
     if (!containerObj) return false;
     if (containerObj.name === candidateName) return true;
@@ -283,7 +343,7 @@
       html += '<div class="sjs-ed-imgpicker-grid">';
       choices.forEach(function (ch, idx) {
         const val = ch.value !== undefined ? String(ch.value) : "";
-        const txt = getLocText(ch, "text");
+        const txt = Schema.getItemExplicitText(ch);
         const imgUrl = ch.imageLink || "";
         html += '<div class="sjs-ed-imgpicker-card" data-choice-idx="' + idx + '">';
         html += '<div class="sjs-ed-imgpicker-thumb">';
@@ -293,7 +353,7 @@
           html += '<span>No Image</span>';
         }
         html += "</div>";
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" placeholder="Label" value="' + Schema.escapeHtml(txt || val) + '">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" placeholder="' + Schema.escapeHtml(val) + '" value="' + Schema.escapeHtml(txt) + '" title="Display text (empty: value is shown)">';
         html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value" value="' + Schema.escapeHtml(val) + '">';
         html += '<div class="sjs-ed-imgpicker-actions">';
         html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-img" placeholder="Image URL or Base64..." value="' + Schema.escapeHtml(imgUrl) + '">';
@@ -303,18 +363,29 @@
       });
       html += "</div>";
     } else {
+      function getChoiceIndicator(idx) {
+        if (type === "checkbox") return '<span class="sjs-ed-ind-check"></span>';
+        if (type === "dropdown" || type === "tagbox") return '<span class="sjs-ed-ind-num">' + (idx + 1) + ".</span>";
+        if (type === "ranking") return '<span class="sjs-ed-ind-rank">::</span>';
+        if (type === "buttongroup") return '<span class="sjs-ed-ind-btn">[ ]</span>';
+        return '<span class="sjs-ed-ind-radio"></span>';
+      }
+      if (choices.length > 0) {
+        html += '<div class="sjs-ed-choice-row sjs-ed-item-head" aria-hidden="true">';
+        html += '<span class="sjs-ed-item-head-ind">' + getChoiceIndicator(0) + "</span>";
+        html += '<span class="sjs-ed-item-head-txt">Display text</span>';
+        html += '<span class="sjs-ed-item-head-val">Value</span>';
+        html += '<span class="sjs-ed-item-head-btn"></span>';
+        html += "</div>";
+      }
       choices.forEach(function (ch, idx) {
         const val = ch.value !== undefined ? String(ch.value) : "";
-        const txt = getLocText(ch, "text");
-        let indicator = '<span class="sjs-ed-ind-radio"></span>';
-        if (type === "checkbox") indicator = '<span class="sjs-ed-ind-check"></span>';
-        else if (type === "dropdown" || type === "tagbox") indicator = '<span class="sjs-ed-ind-num">' + (idx + 1) + ".</span>";
-        else if (type === "ranking") indicator = '<span class="sjs-ed-ind-rank">::</span>';
-        else if (type === "buttongroup") indicator = '<span class="sjs-ed-ind-btn">[ ]</span>';
+        const txt = Schema.getItemExplicitText(ch);
+        const indicator = getChoiceIndicator(idx);
 
         html += '<div class="sjs-ed-choice-row" data-choice-idx="' + idx + '">';
         html += indicator;
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" value="' + Schema.escapeHtml(txt || val) + '" placeholder="Display text">';
+        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(val) + '" title="Display text (empty: value is shown)">';
         html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" value="' + Schema.escapeHtml(val) + '" placeholder="value" title="Stored JSON value">';
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-choice-del" title="Delete choice">' + Icons.ui("trash") + "</button>";
         html += "</div>";
@@ -357,19 +428,22 @@
     cols.forEach(function (col, cIdx) {
       if (type === "matrix") {
         const colNum = String(cIdx + 1);
-        const txt = Schema.getMatrixColumnDisplayLabel(col);
+        const colVal = col.value !== undefined && col.value !== null ? String(col.value) : "";
+        const txt = Schema.getItemExplicitText(col);
         html += '<th class="sjs-ed-mcol-th" data-mcol-idx="' + cIdx + '">';
         html += '<div class="sjs-ed-mhead-cell">';
         html +=
-          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-mcol-text" value="' +
-          Schema.escapeHtml(txt) +
-          '" placeholder="' +
-          colNum +
+          '<textarea rows="1" spellcheck="false" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mcol-text" placeholder="' +
+          Schema.escapeHtml(colVal) +
           '" title="Column ' +
           colNum +
-          ' label (optional)" aria-label="Column ' +
+          ' text (empty: value &quot;' +
+          Schema.escapeHtml(colVal) +
+          '&quot; is shown)" aria-label="Column ' +
           colNum +
-          ' label">';
+          ' text">' +
+          Schema.escapeHtml(txt) +
+          "</textarea>";
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mcol-del" title="Remove column">' + Icons.ui("close") + "</button>";
         html += "</div></th>";
       } else {
@@ -398,15 +472,21 @@
       html += "</tr>";
     } else {
       rows.forEach(function (r, rIdx) {
-        const rVal = r.value !== undefined ? String(r.value) : "";
-        const rTxt = getLocText(r, "text") || rVal;
+        const rVal = r.value !== undefined && r.value !== null ? String(r.value) : "";
+        const rTxt = Schema.getItemExplicitText(r);
         html += '<tr data-mrow-idx="' + rIdx + '"><td class="sjs-ed-mrow-td"><div class="sjs-ed-mrow-cell">';
         html +=
-          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-mrow-text" value="' +
-          Schema.escapeHtml(rTxt) +
-          '" placeholder="Row ' +
+          '<textarea rows="1" spellcheck="false" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mrow-text" placeholder="' +
+          Schema.escapeHtml(rVal) +
+          '" title="Row ' +
           (rIdx + 1) +
-          '">';
+          ' text (empty: value &quot;' +
+          Schema.escapeHtml(rVal) +
+          '&quot; is shown)" aria-label="Row ' +
+          (rIdx + 1) +
+          ' text">' +
+          Schema.escapeHtml(rTxt) +
+          "</textarea>";
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mrow-del" title="Remove row">' + Icons.ui("close") + "</button>";
         html += "</div></td>";
         cols.forEach(function (col) {
@@ -441,9 +521,9 @@
     const items = el.items || [];
     let html = '<div class="sjs-ed-q-body sjs-ed-mt-body">';
     items.forEach(function (it, idx) {
-      const lbl = getLocText(it, "title") || it.name;
+      const lbl = Schema.getItemExplicitText(it, "title");
       html += '<div class="sjs-ed-mt-row" data-mt-idx="' + idx + '">';
-      html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mt-title" value="' + Schema.escapeHtml(lbl) + '" placeholder="Label">';
+      html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mt-title" value="' + Schema.escapeHtml(lbl) + '" placeholder="' + Schema.escapeHtml(it.name) + '" title="Title (empty: name is shown)">';
       html += '<span class="sjs-ed-mock-input sjs-ed-mt-mock">' + Schema.escapeHtml(it.placeholder || it.inputType || "text") + "</span>";
       html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-mt-config" data-mt-name="' + Schema.escapeHtml(it.name) + '">Props</button>';
       html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mt-del" title="Remove item">' + Icons.ui("trash") + "</button>";
@@ -1376,12 +1456,7 @@
 
       if (txtIn) {
         txtIn.addEventListener("input", function () {
-          const prevTxt = getLocText(item, "text") || String(item.value);
-          setLocText(item, "text", txtIn.value);
-          if (String(item.value) === prevTxt && valIn) {
-            item.value = txtIn.value;
-            valIn.value = txtIn.value;
-          }
+          Schema.setItemExplicitText(item, txtIn.value);
           State.scheduleDebouncedCommit("Edit Choice");
         });
         txtIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -1389,6 +1464,7 @@
       if (valIn) {
         valIn.addEventListener("input", function () {
           item.value = valIn.value;
+          if (txtIn) txtIn.placeholder = valIn.value;
           State.scheduleDebouncedCommit("Edit Choice Value");
         });
         valIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -1410,18 +1486,16 @@
     const addChoiceBtn = bodyEl.querySelector(".sjs-ed-add-choice");
     if (addChoiceBtn) {
       addChoiceBtn.addEventListener("click", function () {
-        const nextNum = (el.choices ? el.choices.length : 0) + 1;
-        const val = "item" + nextNum;
         if (el.getType() === "imagepicker") {
+          const imgVal = Schema.getNextDefaultItemValue(el.choices, "Option");
           el.choices.push(
             Schema.createItemValue("imageitemvalue", {
-              value: val,
-              text: "Option " + nextNum,
-              imageLink: Schema.makePlaceholderImageDataUri("Option " + nextNum, "#6366f1")
+              value: imgVal,
+              imageLink: Schema.makePlaceholderImageDataUri(imgVal, "#6366f1")
             })
           );
         } else {
-          el.choices.push(new Survey.ItemValue(val));
+          el.choices.push(new Survey.ItemValue(Schema.getNextDefaultItemValue(el.choices, "Item")));
         }
         State.commitChange("Add Choice");
       });
@@ -1502,7 +1576,8 @@
       if (!col) return;
       const inp = th.querySelector(".sjs-ed-mcol-text");
       inp.addEventListener("input", function () {
-        Schema.setMatrixColumnDisplayLabel(col, inp.value, idx);
+        Schema.setItemExplicitText(col, inp.value);
+        autogrowMatrixLabels(bodyEl, inp);
         State.scheduleDebouncedCommit("Edit Matrix Column");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -1539,7 +1614,8 @@
       if (!row) return;
       const inp = tr.querySelector(".sjs-ed-mrow-text");
       inp.addEventListener("input", function () {
-        setLocText(row, "text", inp.value);
+        Schema.setItemExplicitText(row, inp.value);
+        autogrowMatrixLabels(bodyEl, inp);
         State.scheduleDebouncedCommit("Edit Matrix Row");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -1549,6 +1625,8 @@
       });
     });
 
+    initMatrixLabelAutogrow(bodyEl);
+
     const addMCol = bodyEl.querySelector(".sjs-ed-add-mcol");
     if (addMCol) {
       addMCol.addEventListener("click", function () {
@@ -1557,8 +1635,7 @@
           const clsName = (colProp && colProp.className) || "itemvalue";
           el.columns.push(
             Schema.createItemValue(clsName, {
-              value: Schema.getNextMatrixColumnValue(el.columns),
-              text: Schema.EMPTY_MATRIX_COL_TEXT
+              value: Schema.getNextDefaultItemValue(el.columns, "Column")
             })
           );
         } else {
@@ -1572,8 +1649,7 @@
     const addMRow = bodyEl.querySelector(".sjs-ed-add-mrow");
     if (addMRow) {
       addMRow.addEventListener("click", function () {
-        const n = (el.rows ? el.rows.length : 0) + 1;
-        el.rows.push(new Survey.ItemValue("Row " + n));
+        el.rows.push(new Survey.ItemValue(Schema.getNextDefaultItemValue(el.rows, "Row")));
         State.commitChange("Add Matrix Row");
       });
     }
@@ -1585,7 +1661,7 @@
       if (!item) return;
       const inp = row.querySelector(".sjs-ed-mt-title");
       inp.addEventListener("input", function () {
-        setLocText(item, "title", inp.value);
+        Schema.setItemExplicitText(item, inp.value, "title");
         State.scheduleDebouncedCommit("Edit Text Item");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -1602,7 +1678,7 @@
     if (addMtBtn) {
       addMtBtn.addEventListener("click", function () {
         const n = (el.items ? el.items.length : 0) + 1;
-        el.addItem("text" + n, "Item " + n);
+        el.addItem("text" + n);
         State.commitChange("Add Text Item");
       });
     }
