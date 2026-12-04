@@ -255,7 +255,6 @@
       addPageBtn.addEventListener("click", function () {
         const name = Schema.generateUniqueName(survey, "page");
         const newPage = survey.addNewPage(name);
-        newPage.title = "Page " + survey.pages.length;
         State.setCurrentPageName(newPage.name);
         State.selectTarget({ kind: "page", name: newPage.name });
         State.commitChange("Add Page");

@@ -108,7 +108,7 @@
       let html = '<div class="sjs-ed-field-block">';
       html += '<label class="sjs-ed-label">IF Condition Expression</label>';
       html += '<div class="sjs-ed-input-group">';
-      html += '<input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-wiz-expr" value="' + Schema.escapeHtml(draft.expression) + '" placeholder="{q1} = \'yes\'">';
+      html += '<textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-wiz-expr sjs-ed-autogrow" placeholder="{q1} = \'yes\'">' + Schema.escapeHtml(draft.expression) + '</textarea>';
       html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-wiz-wand">' + Icons.ui("wand") + " Visual Builder</button>";
       html += "</div></div>";
 
@@ -141,7 +141,7 @@
 
       if (draft.actionType === "setvaluetrigger") {
         html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Value to Assign</label>';
-        html += '<input type="text" class="sjs-ed-input sjs-ed-wiz-setval" value="' + Schema.escapeHtml(draft.setValue) + '" placeholder="Literal value, number, or JSON"></div>';
+        html += '<textarea rows="1" class="sjs-ed-input sjs-ed-wiz-setval sjs-ed-autogrow" placeholder="Literal value, number, or JSON">' + Schema.escapeHtml(draft.setValue) + '</textarea></div>';
       } else if (draft.actionType === "copyvaluetrigger") {
         html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Source Question (fromName)</label>';
         html += '<select class="sjs-ed-select sjs-ed-wiz-from">';
@@ -151,7 +151,7 @@
         html += "</select></div>";
       } else if (draft.actionType === "runexpressiontrigger") {
         html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Expression to Run</label>';
-        html += '<input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-wiz-runexpr" value="' + Schema.escapeHtml(draft.setExpression) + '" placeholder="{price} * 0.9"></div>';
+        html += '<textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-wiz-runexpr sjs-ed-autogrow" placeholder="{price} * 0.9">' + Schema.escapeHtml(draft.setExpression) + '</textarea></div>';
       }
 
       wrap.innerHTML = html;
@@ -337,8 +337,8 @@
       cvs.forEach(function (cv, idx) {
         const chk = Schema.validateExpressionSyntax(cv.expression);
         html += '<tr data-cv-idx="' + idx + '">';
-        html += '<td><input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-cv-name" value="' + Schema.escapeHtml(cv.name || "") + '"></td>';
-        html += '<td><div class="sjs-ed-input-group"><input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-cv-expr" value="' + Schema.escapeHtml(cv.expression || "") + '">';
+        html += '<td><textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-cv-name sjs-ed-autogrow">' + Schema.escapeHtml(cv.name || "") + '</textarea></td>';
+        html += '<td><div class="sjs-ed-input-group"><textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-cv-expr sjs-ed-autogrow">' + Schema.escapeHtml(cv.expression || "") + '</textarea>';
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-cv-wand" title="Open Expression Builder">' + Icons.ui("wand") + "</button></div>";
         if (!chk.valid) html += '<div class="sjs-ed-status-err">' + Schema.escapeHtml(chk.error) + "</div>";
         html += "</td>";
@@ -425,7 +425,7 @@
         html += '<div class="sjs-ed-subcard" data-trig-idx="' + idx + '">';
         html += '<div class="sjs-ed-subcard-head"><strong>' + Schema.escapeHtml(tType) + '</strong><button type="button" class="sjs-ed-icon-btn danger sjs-ed-trig-del">' + Icons.ui("trash") + "</button></div>";
         html += '<div class="sjs-ed-trig-grid">';
-        html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Condition Expression</label><div class="sjs-ed-input-group"><input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-trig-expr" value="' + Schema.escapeHtml(tr.expression || "") + '"><button type="button" class="sjs-ed-icon-btn sjs-ed-trig-wand">' + Icons.ui("wand") + "</button></div></div>";
+        html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Condition Expression</label><div class="sjs-ed-input-group"><textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-trig-expr sjs-ed-autogrow">' + Schema.escapeHtml(tr.expression || "") + '</textarea><button type="button" class="sjs-ed-icon-btn sjs-ed-trig-wand">' + Icons.ui("wand") + "</button></div></div>";
 
         if (tType === "setvaluetrigger" || tType === "copyvaluetrigger" || tType === "runexpressiontrigger") {
           html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">setToName</label><select class="sjs-ed-select sjs-ed-trig-prop" data-tp="setToName"><option value="">-- Select --</option>';
@@ -435,7 +435,7 @@
           html += "</select></div>";
         }
         if (tType === "setvaluetrigger") {
-          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">setValue</label><input type="text" class="sjs-ed-input sjs-ed-trig-prop" data-tp="setValue" value="' + Schema.escapeHtml(tr.setValue !== undefined ? String(tr.setValue) : "") + '"></div>';
+          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">setValue</label><textarea rows="1" class="sjs-ed-input sjs-ed-trig-prop sjs-ed-autogrow" data-tp="setValue">' + Schema.escapeHtml(tr.setValue !== undefined ? String(tr.setValue) : "") + '</textarea></div>';
         }
         if (tType === "copyvaluetrigger") {
           html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">fromName</label><select class="sjs-ed-select sjs-ed-trig-prop" data-tp="fromName"><option value="">-- Select --</option>';
@@ -452,11 +452,11 @@
           html += "</select></div>";
         }
         if (tType === "runexpressiontrigger") {
-          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">runExpression</label><input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-trig-prop" data-tp="runExpression" value="' + Schema.escapeHtml(tr.runExpression || "") + '"></div>';
+          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">runExpression</label><textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-trig-prop sjs-ed-autogrow" data-tp="runExpression">' + Schema.escapeHtml(tr.runExpression || "") + '</textarea></div>';
         }
         if (tType === "visibletrigger") {
-          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">questions (comma-separated)</label><input type="text" class="sjs-ed-input sjs-ed-trig-list" data-tp="questions" value="' + Schema.escapeHtml((tr.questions || []).join(", ")) + '"></div>';
-          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">pages (comma-separated)</label><input type="text" class="sjs-ed-input sjs-ed-trig-list" data-tp="pages" value="' + Schema.escapeHtml((tr.pages || []).join(", ")) + '"></div>';
+          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">questions (comma-separated)</label><textarea rows="1" class="sjs-ed-input sjs-ed-trig-list sjs-ed-autogrow" data-tp="questions">' + Schema.escapeHtml((tr.questions || []).join(", ")) + '</textarea></div>';
+          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">pages (comma-separated)</label><textarea rows="1" class="sjs-ed-input sjs-ed-trig-list sjs-ed-autogrow" data-tp="pages">' + Schema.escapeHtml((tr.pages || []).join(", ")) + '</textarea></div>';
         }
         html += "</div></div>";
       });

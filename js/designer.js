@@ -199,66 +199,6 @@
     inp.style.width = Math.ceil(textW + extra + 2) + "px";
   }
 
-  // Matrix row/column labels: wrap at word boundaries and grow in height,
-  // so the complete text stays visible. The longest word sets the minimum
-  // width, so the table column widens instead of cutting words apart.
-  const MATRIX_LABEL_MAX_WORD_PX = 240;
-  function setMatrixLabelMinWidth(ta) {
-    if (!rateMeasureCtx) rateMeasureCtx = document.createElement("canvas").getContext("2d");
-    const cs = getComputedStyle(ta);
-    rateMeasureCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
-    let longest = 0;
-    (ta.value + " " + ta.placeholder).split(/\s+/).forEach(function (word) {
-      if (word) longest = Math.max(longest, rateMeasureCtx.measureText(word).width);
-    });
-    const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
-    ta.style.minWidth = "max(64px, " + Math.ceil(Math.min(longest, MATRIX_LABEL_MAX_WORD_PX) + extra + 2) + "px)";
-  }
-
-  function setMatrixLabelHeight(ta) {
-    ta.style.height = "auto";
-    const h = ta.scrollHeight;
-    if (h > 0) {
-      const cs = getComputedStyle(ta);
-      ta.style.height = Math.ceil(h + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + "px";
-    } else {
-      ta.style.height = "";
-    }
-  }
-
-  function autogrowMatrixLabels(bodyEl, changedTa) {
-    const all = bodyEl.querySelectorAll(".sjs-ed-autogrow");
-    if (changedTa) setMatrixLabelMinWidth(changedTa);
-    else all.forEach(setMatrixLabelMinWidth);
-    // Widths may shift for every column, so re-measure all heights afterwards.
-    all.forEach(setMatrixLabelHeight);
-  }
-
-  function initMatrixLabelAutogrow(bodyEl) {
-    const all = bodyEl.querySelectorAll(".sjs-ed-autogrow");
-    if (all.length === 0) return;
-    all.forEach(function (ta) {
-      // SurveyJS item texts are single-line: Enter leaves the field.
-      ta.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          ta.blur();
-        }
-      });
-    });
-    autogrowMatrixLabels(bodyEl);
-    const table = bodyEl.querySelector(".sjs-ed-matrix-table");
-    if (table && typeof ResizeObserver === "function") {
-      let lastWidth = -1;
-      new ResizeObserver(function (entries) {
-        const w = Math.round(entries[0].contentRect.width);
-        if (w === lastWidth) return;
-        lastWidth = w;
-        bodyEl.querySelectorAll(".sjs-ed-autogrow").forEach(setMatrixLabelHeight);
-      }).observe(table);
-    }
-  }
-
   function isDescendantOrSelf(containerObj, candidateName) {
     if (!containerObj) return false;
     if (containerObj.name === candidateName) return true;
@@ -353,10 +293,10 @@
           html += '<span>No Image</span>';
         }
         html += "</div>";
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" placeholder="' + Schema.escapeHtml(val) + '" value="' + Schema.escapeHtml(txt) + '" title="Display text (empty: value is shown)">';
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value" value="' + Schema.escapeHtml(val) + '">';
+        html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-choice-text" placeholder="' + Schema.escapeHtml(val) + '" title="Display text (empty: value is shown)">' + Schema.escapeHtml(txt) + "</textarea>";
+        html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value">' + Schema.escapeHtml(val) + "</textarea>";
         html += '<div class="sjs-ed-imgpicker-actions">';
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-img" placeholder="Image URL or Base64..." value="' + Schema.escapeHtml(imgUrl) + '">';
+        html += '<textarea rows="1" spellcheck="false" data-collapse-data-uri class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-choice-img" placeholder="Image URL or Base64...">' + Schema.escapeHtml(imgUrl) + "</textarea>";
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-choice-del" title="Remove">' + Icons.ui("trash") + "</button>";
         html += "</div>";
         html += "</div>";
@@ -385,8 +325,8 @@
 
         html += '<div class="sjs-ed-choice-row" data-choice-idx="' + idx + '">';
         html += indicator;
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(val) + '" title="Display text (empty: value is shown)">';
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" value="' + Schema.escapeHtml(val) + '" placeholder="value" title="Stored JSON value">';
+        html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-choice-text" placeholder="' + Schema.escapeHtml(val) + '" title="Display text (empty: value is shown)">' + Schema.escapeHtml(txt) + "</textarea>";
+        html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value" title="Stored JSON value">' + Schema.escapeHtml(val) + "</textarea>";
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-choice-del" title="Delete choice">' + Icons.ui("trash") + "</button>";
         html += "</div>";
       });
@@ -523,7 +463,7 @@
     items.forEach(function (it, idx) {
       const lbl = Schema.getItemExplicitText(it, "title");
       html += '<div class="sjs-ed-mt-row" data-mt-idx="' + idx + '">';
-      html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mt-title" value="' + Schema.escapeHtml(lbl) + '" placeholder="' + Schema.escapeHtml(it.name) + '" title="Title (empty: name is shown)">';
+      html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mt-title" placeholder="' + Schema.escapeHtml(it.name) + '" title="Title (empty: name is shown)">' + Schema.escapeHtml(lbl) + "</textarea>";
       html += '<span class="sjs-ed-mock-input sjs-ed-mt-mock">' + Schema.escapeHtml(it.placeholder || it.inputType || "text") + "</span>";
       html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-mt-config" data-mt-name="' + Schema.escapeHtml(it.name) + '">Props</button>';
       html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mt-del" title="Remove item">' + Icons.ui("trash") + "</button>";
@@ -593,16 +533,16 @@
         if (midIdx !== -1) {
           const mid = rateItems[midIdx];
           html +=
-            '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-neutral-input sjs-ed-rate-item-input" data-rate-idx="' +
+            '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-rate-desc-input sjs-ed-rate-neutral-input sjs-ed-rate-item-input" data-rate-idx="' +
             midIdx +
-            '" value="' +
+            '" placeholder="Neutral..." aria-label="Neutral label" title="Neutral label (rateValues[' + midIdx + '].text, stored value: ' + Schema.escapeHtml(mid.value) + ')">' +
             Schema.escapeHtml(mid.label) +
-            '" placeholder="Neutral..." aria-label="Neutral label" title="Neutral label (rateValues[' + midIdx + '].text, stored value: ' + Schema.escapeHtml(mid.value) + ')">';
+            "</textarea>";
         }
         html +=
-          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-min-input" value="' +
+          '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-rate-desc-input sjs-ed-rate-min-input" placeholder="Min label..." aria-label="Minimum label" title="minRateDescription">' +
           Schema.escapeHtml(minDesc) +
-          '" placeholder="Min label..." aria-label="Minimum label" title="minRateDescription">';
+          "</textarea>";
         html += '<div class="sjs-ed-rating-scale">';
         rateItems.forEach(function (item, i) {
           const hidden = item.label !== "" && i !== midIdx;
@@ -617,9 +557,9 @@
         });
         html += "</div>";
         html +=
-          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-max-input" value="' +
+          '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-rate-desc-input sjs-ed-rate-max-input" placeholder="Max label..." aria-label="Maximum label" title="maxRateDescription">' +
           Schema.escapeHtml(maxDesc) +
-          '" placeholder="Max label..." aria-label="Maximum label" title="maxRateDescription">';
+          "</textarea>";
         html += "</div>";
       } else {
         html += '<div class="sjs-ed-rating-widget is-internal"><div class="sjs-ed-rating-scale">';
@@ -735,9 +675,9 @@
     html += '<span class="sjs-ed-drag-handle" title="Drag to reorder">' + Icons.ui("drag") + "</span>";
     html += '<span class="sjs-ed-type-pill">' + Icons.forType(type) + "<span>" + Schema.escapeHtml(Schema.getTypeShortLabel(type)) + "</span></span>";
     html +=
-      '<input type="text" class="sjs-ed-el-name-input" value="' +
+      '<textarea rows="1" spellcheck="false" class="sjs-ed-el-name-input sjs-ed-autogrow" title="JSON question name (unique identifier)" aria-label="Question JSON name">' +
       Schema.escapeHtml(el.name) +
-      '" title="JSON question name (unique identifier)" aria-label="Question JSON name">';
+      "</textarea>";
     html += "</div>";
 
     html += '<div class="sjs-ed-adorners">';
@@ -781,15 +721,15 @@
       const descVal = getLocText(el, "description");
       html += '<div class="sjs-ed-el-titles">';
       html +=
-        '<input type="text" class="sjs-ed-el-title-input" value="' +
-        Schema.escapeHtml(titleVal) +
-        '" placeholder="' +
+        '<textarea rows="1" class="sjs-ed-el-title-input sjs-ed-autogrow" placeholder="' +
         Schema.escapeHtml(el.name + " title...") +
-        '">';
+        '">' +
+        Schema.escapeHtml(titleVal) +
+        "</textarea>";
       html +=
-        '<input type="text" class="sjs-ed-el-desc-input" value="' +
+        '<textarea rows="1" class="sjs-ed-el-desc-input sjs-ed-autogrow" placeholder="Optional description...">' +
         Schema.escapeHtml(descVal) +
-        '" placeholder="Optional description...">';
+        "</textarea>";
       html += "</div>";
     }
 
@@ -889,14 +829,17 @@
     html += '<div class="sjs-ed-page-pills">';
     pages.forEach(function (pg, idx) {
       const isCur = pg.name === currentPageName;
+      const pillLabel = pg.title || pg.name || "Page " + (idx + 1);
       html +=
         '<button type="button" class="sjs-ed-page-pill ' +
         (isCur ? "active" : "") +
         '" data-page-nav="' +
         Schema.escapeHtml(pg.name) +
-        '">' +
-        Schema.escapeHtml(pg.title || pg.name || "Page " + (idx + 1)) +
-        "</button>";
+        '" title="' +
+        Schema.escapeHtml(pillLabel) +
+        '"><span class="sjs-ed-page-pill-label">' +
+        Schema.escapeHtml(pillLabel) +
+        "</span></button>";
     });
     html += '<button type="button" class="sjs-ed-page-pill add-page" title="Add New Page">' + Icons.ui("plus") + " Add Page</button>";
     html += "</div>";
@@ -936,13 +879,13 @@
     }
     html += '<div class="sjs-ed-survey-titles">';
     html +=
-      '<input type="text" class="sjs-ed-survey-title-input" value="' +
+      '<textarea rows="1" class="sjs-ed-survey-title-input sjs-ed-autogrow" placeholder="Survey Title">' +
       Schema.escapeHtml(getLocText(survey, "title")) +
-      '" placeholder="Survey Title">';
+      "</textarea>";
     html +=
-      '<input type="text" class="sjs-ed-survey-desc-input" value="' +
+      '<textarea rows="1" class="sjs-ed-survey-desc-input sjs-ed-autogrow" placeholder="Optional survey description...">' +
       Schema.escapeHtml(getLocText(survey, "description")) +
-      '" placeholder="Optional survey description...">';
+      "</textarea>";
     html += "</div>";
     html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-select-survey-props">' + Icons.ui("settings") + " Survey Settings</button>";
     html += "</div></div>";
@@ -957,11 +900,11 @@
       html += '<div class="sjs-ed-page-title-wrap">';
       html += '<span class="sjs-ed-page-badge">' + Schema.escapeHtml(page.name) + "</span>";
       html +=
-        '<input type="text" class="sjs-ed-page-title-input" value="' +
-        Schema.escapeHtml(getLocText(page, "title")) +
-        '" placeholder="Page ' +
+        '<textarea rows="1" class="sjs-ed-page-title-input sjs-ed-autogrow" placeholder="Page ' +
         (pIdx + 1) +
-        ' Title">';
+        ' Title">' +
+        Schema.escapeHtml(getLocText(page, "title")) +
+        "</textarea>";
       html += "</div>";
       html += '<div class="sjs-ed-adorners">';
       if (page.visibleIf) html += '<span class="sjs-ed-badge logic">visibleIf</span>';
@@ -972,9 +915,9 @@
       html += "</div></div>";
 
       html +=
-        '<input type="text" class="sjs-ed-page-desc-input" value="' +
+        '<textarea rows="1" class="sjs-ed-page-desc-input sjs-ed-autogrow" placeholder="Optional page description...">' +
         Schema.escapeHtml(getLocText(page, "description")) +
-        '" placeholder="Optional page description...">';
+        "</textarea>";
 
       html += renderElementsDropzone(page.elements || [], "page", page.name, "Drag a question here or click any item in the Toolbox");
 
@@ -1017,7 +960,6 @@
     rootEl.querySelector(".add-page").addEventListener("click", function () {
       const name = Schema.generateUniqueName(survey, "page");
       const pg = survey.addNewPage(name);
-      pg.title = "Page " + survey.pages.length;
       State.setCurrentPageName(pg.name);
       State.selectTarget({ kind: "page", name: pg.name });
       State.commitChange("Add Page");
@@ -1313,11 +1255,13 @@
         const nextName = nameIn.value.trim();
         if (!nextName || nextName === el.name) {
           nameIn.value = el.name;
+          SurveyEditor.Autogrow.fit(nameIn);
           return;
         }
         const used = Schema.collectAllNames(survey);
         if (used.has(nextName)) {
           nameIn.value = el.name;
+          SurveyEditor.Autogrow.fit(nameIn);
           nameIn.classList.add("invalid");
           setTimeout(function () { nameIn.classList.remove("invalid"); }, 1200);
           return;
@@ -1577,7 +1521,6 @@
       const inp = th.querySelector(".sjs-ed-mcol-text");
       inp.addEventListener("input", function () {
         Schema.setItemExplicitText(col, inp.value);
-        autogrowMatrixLabels(bodyEl, inp);
         State.scheduleDebouncedCommit("Edit Matrix Column");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -1615,7 +1558,6 @@
       const inp = tr.querySelector(".sjs-ed-mrow-text");
       inp.addEventListener("input", function () {
         Schema.setItemExplicitText(row, inp.value);
-        autogrowMatrixLabels(bodyEl, inp);
         State.scheduleDebouncedCommit("Edit Matrix Row");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -1624,8 +1566,6 @@
         State.commitChange("Remove Matrix Row");
       });
     });
-
-    initMatrixLabelAutogrow(bodyEl);
 
     const addMCol = bodyEl.querySelector(".sjs-ed-add-mcol");
     if (addMCol) {

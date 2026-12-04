@@ -758,6 +758,18 @@ html, body {
   white-space: nowrap;
 }
 
+.sjs-ed-page-pill {
+  flex-shrink: 0;
+}
+
+/* Long page titles are shortened in the tab; the full title shows on mouse over (title attribute). */
+.sjs-ed-page-pill-label {
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .sjs-ed-page-pill.active {
   background: var(--ed-accent);
   border-color: var(--ed-accent);
@@ -882,6 +894,7 @@ html, body {
 
 .sjs-ed-page-title-input {
   flex: 1;
+  min-width: 0;
   border: none;
   border-bottom: 1px dashed transparent;
   font-family: var(--ed-font);
@@ -1374,6 +1387,12 @@ html, body {
   overflow-wrap: break-word;
   word-break: normal;
   hyphens: manual;
+}
+
+/* Embedded Base64 image (data: URI): one line instead of thousands of wrapped characters */
+.sjs-ed-autogrow.is-data-uri {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .sjs-ed-mcol-text {

@@ -22,8 +22,7 @@
       title: "Untitled Survey",
       pages: [
         {
-          name: "page1",
-          title: "Page 1"
+          name: "page1"
         }
       ]
     };

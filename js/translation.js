@@ -199,7 +199,7 @@
     });
     html += "</select>";
 
-    html += '<input type="text" class="sjs-ed-input sjs-ed-tr-custom-loc" placeholder="Custom code (e.g. es-MX)">';
+    html += '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-autogrow sjs-ed-tr-custom-loc" placeholder="Custom code (e.g. es-MX)"></textarea>';
     html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-tr-add-custom">Add</button>';
     html += "</div>";
 
@@ -243,10 +243,10 @@
         const defVal = entry.locStr.getLocaleText("") || "";
         html += '<tr data-tr-idx="' + idx + '">';
         html += '<td class="sjs-ed-sticky-col"><div class="sjs-ed-tr-path">' + Schema.escapeHtml(entry.pathLabel) + '</div><code class="sjs-ed-prop-key">' + Schema.escapeHtml(entry.propName) + "</code></td>";
-        html += '<td><input type="text" class="sjs-ed-input sjs-ed-tr-cell" data-loc="" value="' + Schema.escapeHtml(defVal) + '"></td>';
+        html += '<td><textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-tr-cell" data-loc="">' + Schema.escapeHtml(defVal) + "</textarea></td>";
         activeLocales.forEach(function (loc) {
           const val = entry.locStr.getLocaleText(loc) || "";
-          html += '<td><input type="text" class="sjs-ed-input sjs-ed-tr-cell' + (!val && defVal ? " missing" : "") + '" data-loc="' + Schema.escapeHtml(loc) + '" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(defVal) + '"></td>';
+          html += '<td><textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-tr-cell' + (!val && defVal ? " missing" : "") + '" data-loc="' + Schema.escapeHtml(loc) + '" placeholder="' + Schema.escapeHtml(defVal) + '">' + Schema.escapeHtml(val) + "</textarea></td>";
         });
         html += "</tr>";
       });

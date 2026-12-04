@@ -918,6 +918,18 @@ html, body {
   white-space: nowrap;
 }
 
+.sjs-ed-page-pill {
+  flex-shrink: 0;
+}
+
+/* Long page titles are shortened in the tab; the full title shows on mouse over (title attribute). */
+.sjs-ed-page-pill-label {
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .sjs-ed-page-pill.active {
   background: var(--ed-accent);
   border-color: var(--ed-accent);
@@ -1042,6 +1054,7 @@ html, body {
 
 .sjs-ed-page-title-input {
   flex: 1;
+  min-width: 0;
   border: none;
   border-bottom: 1px dashed transparent;
   font-family: var(--ed-font);
@@ -1534,6 +1547,12 @@ html, body {
   overflow-wrap: break-word;
   word-break: normal;
   hyphens: manual;
+}
+
+/* Embedded Base64 image (data: URI): one line instead of thousands of wrapped characters */
+.sjs-ed-autogrow.is-data-uri {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .sjs-ed-mcol-text {
@@ -2873,6 +2892,148 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   };
 })(window);
   </script>
+  <script data-source="js/autogrow.js">
+/* Auto-growing text fields.
+ *
+ * Every <textarea class="sjs-ed-autogrow"> wraps at word boundaries and grows
+ * in height, so its complete content is always visible without a scrollbar.
+ * Works for all modules: fields are picked up automatically when rendered.
+ *
+ * - Single-line (default): Enter leaves the field (fires "change"), pasted
+ *   line breaks become spaces, like an <input type="text">.
+ * - data-multiline: Enter inserts a line break.
+ * - data-collapse-data-uri: a Base64 "data:" URI (embedded image) is shown as a
+ *   single line instead of thousands of wrapped characters.
+ * - Inside a matrix table the longest word sets the min-width, so the table
+ *   column widens instead of cutting words apart.
+ */
+(function (global) {
+  "use strict";
+
+  const SurveyEditor = (global.SurveyEditor = global.SurveyEditor || {});
+  const SELECTOR = "textarea.sjs-ed-autogrow";
+  const MATRIX_LABEL_MAX_WORD_PX = 240;
+  let measureCtx = null;
+
+  function isAutogrow(el) {
+    return Boolean(el && el.nodeType === 1 && el.matches && el.matches(SELECTOR));
+  }
+
+  function isMultiline(ta) {
+    return ta.hasAttribute("data-multiline");
+  }
+
+  function isMatrixLabel(ta) {
+    return Boolean(ta.closest(".sjs-ed-matrix-table"));
+  }
+
+  function setMatrixLabelMinWidth(ta) {
+    if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
+    const cs = getComputedStyle(ta);
+    measureCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    let longest = 0;
+    (ta.value + " " + ta.placeholder).split(/\s+/).forEach(function (word) {
+      if (word) longest = Math.max(longest, measureCtx.measureText(word).width);
+    });
+    const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    ta.style.minWidth = "max(64px, " + Math.ceil(Math.min(longest, MATRIX_LABEL_MAX_WORD_PX) + extra + 2) + "px)";
+  }
+
+  function fit(ta) {
+    if (!isAutogrow(ta)) return;
+    const collapse = ta.hasAttribute("data-collapse-data-uri") && /^\s*data:/i.test(ta.value);
+    ta.classList.toggle("is-data-uri", collapse);
+    if (collapse) {
+      ta.title = "Embedded data URI (" + Math.round(ta.value.length / 1024) + " KB of text)";
+    } else if (ta.title && ta.title.indexOf("Embedded data URI") === 0) {
+      ta.removeAttribute("title");
+    }
+    ta.style.height = "auto";
+    const h = ta.scrollHeight;
+    if (h > 0) {
+      const cs = getComputedStyle(ta);
+      ta.style.height = Math.ceil(h + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + "px";
+    } else {
+      // Hidden (e.g. inactive tab): the ResizeObserver re-fits once it is shown.
+      ta.style.height = "";
+    }
+  }
+
+  // Re-fit a field whenever its width changes (window, side panels, table columns, tab switch).
+  const knownWidths = new WeakMap();
+  const resizeObserver = typeof ResizeObserver === "function"
+    ? new ResizeObserver(function (entries) {
+        entries.forEach(function (entry) {
+          const w = Math.round(entry.contentRect.width);
+          if (knownWidths.get(entry.target) === w) return;
+          knownWidths.set(entry.target, w);
+          if (entry.target.isConnected) fit(entry.target);
+        });
+      })
+    : null;
+
+  function setup(ta) {
+    if (ta.__sjsAutogrow) {
+      fit(ta);
+      return;
+    }
+    ta.__sjsAutogrow = true;
+    if (!ta.getAttribute("rows")) ta.rows = 1;
+    if (isMatrixLabel(ta)) setMatrixLabelMinWidth(ta);
+    if (resizeObserver) resizeObserver.observe(ta);
+    fit(ta);
+  }
+
+  function scan(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (isAutogrow(root)) setup(root);
+    root.querySelectorAll(SELECTOR).forEach(setup);
+  }
+
+  // Runs in the capture phase, i.e. before the modules' own input handlers read the value.
+  document.addEventListener("input", function (ev) {
+    const ta = ev.target;
+    if (!isAutogrow(ta)) return;
+    if (!isMultiline(ta) && /[\r\n]/.test(ta.value)) {
+      const pos = ta.selectionStart;
+      ta.value = ta.value.replace(/\r\n|[\r\n]/g, " ");
+      ta.setSelectionRange(pos, pos);
+    }
+    if (isMatrixLabel(ta)) setMatrixLabelMinWidth(ta);
+    fit(ta);
+  }, true);
+
+  document.addEventListener("keydown", function (ev) {
+    const ta = ev.target;
+    if (ev.key !== "Enter" || ev.isComposing || !isAutogrow(ta) || isMultiline(ta)) return;
+    ev.preventDefault();
+    ta.blur();
+  }, true);
+
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(function (mutations) {
+      mutations.forEach(function (m) {
+        m.addedNodes.forEach(scan);
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { scan(document.body); });
+  } else if (document.body) {
+    scan(document.body);
+  }
+
+  SurveyEditor.Autogrow = {
+    // Call after setting a field's value from code.
+    fit: function (ta) {
+      if (!isAutogrow(ta)) return;
+      if (isMatrixLabel(ta)) setMatrixLabelMinWidth(ta);
+      fit(ta);
+    }
+  };
+})(window);
+  </script>
   <script data-source="js/core-schema.js">
 (function (global) {
   "use strict";
@@ -4129,8 +4290,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       title: "Untitled Survey",
       pages: [
         {
-          name: "page1",
-          title: "Page 1"
+          name: "page1"
         }
       ]
     };
@@ -5047,7 +5207,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
               });
               html += "</select>";
             }
-            html += '<input type="text" class="sjs-ed-input sjs-ed-clause-val" placeholder="Value or {question}" value="' + Schema.escapeHtml(clause.value) + '">';
+            html += '<textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-clause-val" placeholder="Value or {question}">' + Schema.escapeHtml(clause.value) + "</textarea>";
           }
 
           html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-clause-del" title="Remove condition">' + Icons.ui("trash") + "</button>";
@@ -5071,7 +5231,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
       html += '<div class="sjs-ed-field-block">';
       html += '<label class="sjs-ed-label">Generated / Raw Expression</label>';
-      html += '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-expr-raw" rows="3" placeholder="e.g. {age} >= 18 and {country} = \'DE\'">' + Schema.escapeHtml(state.rawExpr) + "</textarea>";
+      html += '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-autogrow sjs-ed-expr-raw" data-multiline spellcheck="false" rows="3" placeholder="e.g. {age} >= 18 and {country} = \'DE\'">' + Schema.escapeHtml(state.rawExpr) + "</textarea>";
       if (check.valid) {
         html += '<div class="sjs-ed-status-ok">' + Icons.ui("check") + " Valid SurveyJS expression syntax</div>";
       } else {
@@ -5137,7 +5297,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
             state.clauses[idx].value = valInput.value;
             state.rawExpr = buildExpressionFromClauses(state.clauses, state.joiner);
             const rawEl = wrap.querySelector(".sjs-ed-expr-raw");
-            if (rawEl) rawEl.value = state.rawExpr;
+            if (rawEl) {
+              rawEl.value = state.rawExpr;
+              SurveyEditor.Autogrow.fit(rawEl);
+            }
             updateValidationOnly();
           });
         }
@@ -5170,6 +5333,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           const end = rawEl.selectionEnd || rawEl.value.length;
           rawEl.value = rawEl.value.slice(0, start) + ins + rawEl.value.slice(end);
           state.rawExpr = rawEl.value;
+          SurveyEditor.Autogrow.fit(rawEl);
           rawEl.focus();
           updateValidationOnly();
         });
@@ -5249,7 +5413,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const wrap = document.createElement("div");
     wrap.innerHTML =
       helpHtml +
-      '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-fast-entry" rows="10" placeholder="' + placeholderAttr + '">' +
+      '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-autogrow sjs-ed-fast-entry" data-multiline spellcheck="false" rows="10" placeholder="' + placeholderAttr + '">' +
       Schema.escapeHtml(lines.join("\n")) +
       "</textarea>";
 
@@ -5655,7 +5819,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       addPageBtn.addEventListener("click", function () {
         const name = Schema.generateUniqueName(survey, "page");
         const newPage = survey.addNewPage(name);
-        newPage.title = "Page " + survey.pages.length;
         State.setCurrentPageName(newPage.name);
         State.selectTarget({ kind: "page", name: newPage.name });
         State.commitChange("Add Page");
@@ -5903,66 +6066,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     inp.style.width = Math.ceil(textW + extra + 2) + "px";
   }
 
-  // Matrix row/column labels: wrap at word boundaries and grow in height,
-  // so the complete text stays visible. The longest word sets the minimum
-  // width, so the table column widens instead of cutting words apart.
-  const MATRIX_LABEL_MAX_WORD_PX = 240;
-  function setMatrixLabelMinWidth(ta) {
-    if (!rateMeasureCtx) rateMeasureCtx = document.createElement("canvas").getContext("2d");
-    const cs = getComputedStyle(ta);
-    rateMeasureCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
-    let longest = 0;
-    (ta.value + " " + ta.placeholder).split(/\s+/).forEach(function (word) {
-      if (word) longest = Math.max(longest, rateMeasureCtx.measureText(word).width);
-    });
-    const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
-    ta.style.minWidth = "max(64px, " + Math.ceil(Math.min(longest, MATRIX_LABEL_MAX_WORD_PX) + extra + 2) + "px)";
-  }
-
-  function setMatrixLabelHeight(ta) {
-    ta.style.height = "auto";
-    const h = ta.scrollHeight;
-    if (h > 0) {
-      const cs = getComputedStyle(ta);
-      ta.style.height = Math.ceil(h + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + "px";
-    } else {
-      ta.style.height = "";
-    }
-  }
-
-  function autogrowMatrixLabels(bodyEl, changedTa) {
-    const all = bodyEl.querySelectorAll(".sjs-ed-autogrow");
-    if (changedTa) setMatrixLabelMinWidth(changedTa);
-    else all.forEach(setMatrixLabelMinWidth);
-    // Widths may shift for every column, so re-measure all heights afterwards.
-    all.forEach(setMatrixLabelHeight);
-  }
-
-  function initMatrixLabelAutogrow(bodyEl) {
-    const all = bodyEl.querySelectorAll(".sjs-ed-autogrow");
-    if (all.length === 0) return;
-    all.forEach(function (ta) {
-      // SurveyJS item texts are single-line: Enter leaves the field.
-      ta.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          ta.blur();
-        }
-      });
-    });
-    autogrowMatrixLabels(bodyEl);
-    const table = bodyEl.querySelector(".sjs-ed-matrix-table");
-    if (table && typeof ResizeObserver === "function") {
-      let lastWidth = -1;
-      new ResizeObserver(function (entries) {
-        const w = Math.round(entries[0].contentRect.width);
-        if (w === lastWidth) return;
-        lastWidth = w;
-        bodyEl.querySelectorAll(".sjs-ed-autogrow").forEach(setMatrixLabelHeight);
-      }).observe(table);
-    }
-  }
-
   function isDescendantOrSelf(containerObj, candidateName) {
     if (!containerObj) return false;
     if (containerObj.name === candidateName) return true;
@@ -6057,10 +6160,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           html += '<span>No Image</span>';
         }
         html += "</div>";
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" placeholder="' + Schema.escapeHtml(val) + '" value="' + Schema.escapeHtml(txt) + '" title="Display text (empty: value is shown)">';
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value" value="' + Schema.escapeHtml(val) + '">';
+        html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-choice-text" placeholder="' + Schema.escapeHtml(val) + '" title="Display text (empty: value is shown)">' + Schema.escapeHtml(txt) + "</textarea>";
+        html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value">' + Schema.escapeHtml(val) + "</textarea>";
         html += '<div class="sjs-ed-imgpicker-actions">';
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-img" placeholder="Image URL or Base64..." value="' + Schema.escapeHtml(imgUrl) + '">';
+        html += '<textarea rows="1" spellcheck="false" data-collapse-data-uri class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-choice-img" placeholder="Image URL or Base64...">' + Schema.escapeHtml(imgUrl) + "</textarea>";
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-choice-del" title="Remove">' + Icons.ui("trash") + "</button>";
         html += "</div>";
         html += "</div>";
@@ -6089,8 +6192,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
         html += '<div class="sjs-ed-choice-row" data-choice-idx="' + idx + '">';
         html += indicator;
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-choice-text" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(val) + '" title="Display text (empty: value is shown)">';
-        html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mono-sm sjs-ed-choice-val" value="' + Schema.escapeHtml(val) + '" placeholder="value" title="Stored JSON value">';
+        html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-choice-text" placeholder="' + Schema.escapeHtml(val) + '" title="Display text (empty: value is shown)">' + Schema.escapeHtml(txt) + "</textarea>";
+        html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mono-sm sjs-ed-choice-val" placeholder="value" title="Stored JSON value">' + Schema.escapeHtml(val) + "</textarea>";
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-choice-del" title="Delete choice">' + Icons.ui("trash") + "</button>";
         html += "</div>";
       });
@@ -6227,7 +6330,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     items.forEach(function (it, idx) {
       const lbl = Schema.getItemExplicitText(it, "title");
       html += '<div class="sjs-ed-mt-row" data-mt-idx="' + idx + '">';
-      html += '<input type="text" class="sjs-ed-inline-field sjs-ed-mt-title" value="' + Schema.escapeHtml(lbl) + '" placeholder="' + Schema.escapeHtml(it.name) + '" title="Title (empty: name is shown)">';
+      html += '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-mt-title" placeholder="' + Schema.escapeHtml(it.name) + '" title="Title (empty: name is shown)">' + Schema.escapeHtml(lbl) + "</textarea>";
       html += '<span class="sjs-ed-mock-input sjs-ed-mt-mock">' + Schema.escapeHtml(it.placeholder || it.inputType || "text") + "</span>";
       html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-mt-config" data-mt-name="' + Schema.escapeHtml(it.name) + '">Props</button>';
       html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-mt-del" title="Remove item">' + Icons.ui("trash") + "</button>";
@@ -6297,16 +6400,16 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         if (midIdx !== -1) {
           const mid = rateItems[midIdx];
           html +=
-            '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-neutral-input sjs-ed-rate-item-input" data-rate-idx="' +
+            '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-rate-desc-input sjs-ed-rate-neutral-input sjs-ed-rate-item-input" data-rate-idx="' +
             midIdx +
-            '" value="' +
+            '" placeholder="Neutral..." aria-label="Neutral label" title="Neutral label (rateValues[' + midIdx + '].text, stored value: ' + Schema.escapeHtml(mid.value) + ')">' +
             Schema.escapeHtml(mid.label) +
-            '" placeholder="Neutral..." aria-label="Neutral label" title="Neutral label (rateValues[' + midIdx + '].text, stored value: ' + Schema.escapeHtml(mid.value) + ')">';
+            "</textarea>";
         }
         html +=
-          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-min-input" value="' +
+          '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-rate-desc-input sjs-ed-rate-min-input" placeholder="Min label..." aria-label="Minimum label" title="minRateDescription">' +
           Schema.escapeHtml(minDesc) +
-          '" placeholder="Min label..." aria-label="Minimum label" title="minRateDescription">';
+          "</textarea>";
         html += '<div class="sjs-ed-rating-scale">';
         rateItems.forEach(function (item, i) {
           const hidden = item.label !== "" && i !== midIdx;
@@ -6321,9 +6424,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         });
         html += "</div>";
         html +=
-          '<input type="text" size="1" class="sjs-ed-inline-field sjs-ed-rate-desc-input sjs-ed-rate-max-input" value="' +
+          '<textarea rows="1" class="sjs-ed-inline-field sjs-ed-autogrow sjs-ed-rate-desc-input sjs-ed-rate-max-input" placeholder="Max label..." aria-label="Maximum label" title="maxRateDescription">' +
           Schema.escapeHtml(maxDesc) +
-          '" placeholder="Max label..." aria-label="Maximum label" title="maxRateDescription">';
+          "</textarea>";
         html += "</div>";
       } else {
         html += '<div class="sjs-ed-rating-widget is-internal"><div class="sjs-ed-rating-scale">';
@@ -6439,9 +6542,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     html += '<span class="sjs-ed-drag-handle" title="Drag to reorder">' + Icons.ui("drag") + "</span>";
     html += '<span class="sjs-ed-type-pill">' + Icons.forType(type) + "<span>" + Schema.escapeHtml(Schema.getTypeShortLabel(type)) + "</span></span>";
     html +=
-      '<input type="text" class="sjs-ed-el-name-input" value="' +
+      '<textarea rows="1" spellcheck="false" class="sjs-ed-el-name-input sjs-ed-autogrow" title="JSON question name (unique identifier)" aria-label="Question JSON name">' +
       Schema.escapeHtml(el.name) +
-      '" title="JSON question name (unique identifier)" aria-label="Question JSON name">';
+      "</textarea>";
     html += "</div>";
 
     html += '<div class="sjs-ed-adorners">';
@@ -6485,15 +6588,15 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const descVal = getLocText(el, "description");
       html += '<div class="sjs-ed-el-titles">';
       html +=
-        '<input type="text" class="sjs-ed-el-title-input" value="' +
-        Schema.escapeHtml(titleVal) +
-        '" placeholder="' +
+        '<textarea rows="1" class="sjs-ed-el-title-input sjs-ed-autogrow" placeholder="' +
         Schema.escapeHtml(el.name + " title...") +
-        '">';
+        '">' +
+        Schema.escapeHtml(titleVal) +
+        "</textarea>";
       html +=
-        '<input type="text" class="sjs-ed-el-desc-input" value="' +
+        '<textarea rows="1" class="sjs-ed-el-desc-input sjs-ed-autogrow" placeholder="Optional description...">' +
         Schema.escapeHtml(descVal) +
-        '" placeholder="Optional description...">';
+        "</textarea>";
       html += "</div>";
     }
 
@@ -6593,14 +6696,17 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     html += '<div class="sjs-ed-page-pills">';
     pages.forEach(function (pg, idx) {
       const isCur = pg.name === currentPageName;
+      const pillLabel = pg.title || pg.name || "Page " + (idx + 1);
       html +=
         '<button type="button" class="sjs-ed-page-pill ' +
         (isCur ? "active" : "") +
         '" data-page-nav="' +
         Schema.escapeHtml(pg.name) +
-        '">' +
-        Schema.escapeHtml(pg.title || pg.name || "Page " + (idx + 1)) +
-        "</button>";
+        '" title="' +
+        Schema.escapeHtml(pillLabel) +
+        '"><span class="sjs-ed-page-pill-label">' +
+        Schema.escapeHtml(pillLabel) +
+        "</span></button>";
     });
     html += '<button type="button" class="sjs-ed-page-pill add-page" title="Add New Page">' + Icons.ui("plus") + " Add Page</button>";
     html += "</div>";
@@ -6640,13 +6746,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     }
     html += '<div class="sjs-ed-survey-titles">';
     html +=
-      '<input type="text" class="sjs-ed-survey-title-input" value="' +
+      '<textarea rows="1" class="sjs-ed-survey-title-input sjs-ed-autogrow" placeholder="Survey Title">' +
       Schema.escapeHtml(getLocText(survey, "title")) +
-      '" placeholder="Survey Title">';
+      "</textarea>";
     html +=
-      '<input type="text" class="sjs-ed-survey-desc-input" value="' +
+      '<textarea rows="1" class="sjs-ed-survey-desc-input sjs-ed-autogrow" placeholder="Optional survey description...">' +
       Schema.escapeHtml(getLocText(survey, "description")) +
-      '" placeholder="Optional survey description...">';
+      "</textarea>";
     html += "</div>";
     html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-select-survey-props">' + Icons.ui("settings") + " Survey Settings</button>";
     html += "</div></div>";
@@ -6661,11 +6767,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += '<div class="sjs-ed-page-title-wrap">';
       html += '<span class="sjs-ed-page-badge">' + Schema.escapeHtml(page.name) + "</span>";
       html +=
-        '<input type="text" class="sjs-ed-page-title-input" value="' +
-        Schema.escapeHtml(getLocText(page, "title")) +
-        '" placeholder="Page ' +
+        '<textarea rows="1" class="sjs-ed-page-title-input sjs-ed-autogrow" placeholder="Page ' +
         (pIdx + 1) +
-        ' Title">';
+        ' Title">' +
+        Schema.escapeHtml(getLocText(page, "title")) +
+        "</textarea>";
       html += "</div>";
       html += '<div class="sjs-ed-adorners">';
       if (page.visibleIf) html += '<span class="sjs-ed-badge logic">visibleIf</span>';
@@ -6676,9 +6782,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += "</div></div>";
 
       html +=
-        '<input type="text" class="sjs-ed-page-desc-input" value="' +
+        '<textarea rows="1" class="sjs-ed-page-desc-input sjs-ed-autogrow" placeholder="Optional page description...">' +
         Schema.escapeHtml(getLocText(page, "description")) +
-        '" placeholder="Optional page description...">';
+        "</textarea>";
 
       html += renderElementsDropzone(page.elements || [], "page", page.name, "Drag a question here or click any item in the Toolbox");
 
@@ -6721,7 +6827,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     rootEl.querySelector(".add-page").addEventListener("click", function () {
       const name = Schema.generateUniqueName(survey, "page");
       const pg = survey.addNewPage(name);
-      pg.title = "Page " + survey.pages.length;
       State.setCurrentPageName(pg.name);
       State.selectTarget({ kind: "page", name: pg.name });
       State.commitChange("Add Page");
@@ -7017,11 +7122,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         const nextName = nameIn.value.trim();
         if (!nextName || nextName === el.name) {
           nameIn.value = el.name;
+          SurveyEditor.Autogrow.fit(nameIn);
           return;
         }
         const used = Schema.collectAllNames(survey);
         if (used.has(nextName)) {
           nameIn.value = el.name;
+          SurveyEditor.Autogrow.fit(nameIn);
           nameIn.classList.add("invalid");
           setTimeout(function () { nameIn.classList.remove("invalid"); }, 1200);
           return;
@@ -7281,7 +7388,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const inp = th.querySelector(".sjs-ed-mcol-text");
       inp.addEventListener("input", function () {
         Schema.setItemExplicitText(col, inp.value);
-        autogrowMatrixLabels(bodyEl, inp);
         State.scheduleDebouncedCommit("Edit Matrix Column");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -7319,7 +7425,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const inp = tr.querySelector(".sjs-ed-mrow-text");
       inp.addEventListener("input", function () {
         Schema.setItemExplicitText(row, inp.value);
-        autogrowMatrixLabels(bodyEl, inp);
         State.scheduleDebouncedCommit("Edit Matrix Row");
       });
       inp.addEventListener("blur", function () { State.flushDebouncedCommit(); });
@@ -7328,8 +7433,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         State.commitChange("Remove Matrix Row");
       });
     });
-
-    initMatrixLabelAutogrow(bodyEl);
 
     const addMCol = bodyEl.querySelector(".sjs-ed-add-mcol");
     if (addMCol) {
@@ -7539,13 +7642,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       cols.forEach(function (c, cIdx) {
         const cur = matrixEl.cells.getCellText(rIdx, cIdx) || "";
         html +=
-          '<td><input type="text" class="sjs-ed-input sjs-ed-cell-ovr" data-r="' +
+          '<td><textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-cell-ovr" data-r="' +
           rIdx +
           '" data-c="' +
           cIdx +
-          '" value="' +
+          '" placeholder="Default">' +
           Schema.escapeHtml(cur) +
-          '" placeholder="Default"></td>';
+          "</textarea></td>";
       });
       html += "</tr>";
     });
@@ -7624,9 +7727,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const txtTitle = ' title="Optional display text (leave blank to show value)"';
 
       row.innerHTML =
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(valPlaceholder) + '"' + valTitle + ">" +
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-txt" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '"' + txtTitle + ">" +
-        (isImage ? '<input type="text" class="sjs-ed-input sjs-ed-pg-it-img" value="' + Schema.escapeHtml(it.imageLink || "") + '" placeholder="imageLink">' : "") +
+        '<textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-pg-it-val" placeholder="' + Schema.escapeHtml(valPlaceholder) + '"' + valTitle + ">" + Schema.escapeHtml(val) + "</textarea>" +
+        '<textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-pg-it-txt" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '"' + txtTitle + ">" + Schema.escapeHtml(txt) + "</textarea>" +
+        (isImage ? '<textarea rows="1" spellcheck="false" data-collapse-data-uri class="sjs-ed-input sjs-ed-autogrow sjs-ed-pg-it-img" placeholder="imageLink">' + Schema.escapeHtml(it.imageLink || "") + "</textarea>" : "") +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-vis ' + (it.visibleIf ? "active" : "") + '" title="Item visibleIf">' + Icons.ui("wand") + "</button>" +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-del" title="Remove">' + Icons.ui("trash") + "</button>";
 
@@ -7801,7 +7904,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const card = document.createElement("div");
       card.className = "sjs-ed-subcard";
       let html = '<div class="sjs-ed-pg-col-row">';
-      html += '<input type="text" class="sjs-ed-input sjs-ed-col-name" value="' + Schema.escapeHtml(col.name) + '" placeholder="name">';
+      html += '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-autogrow sjs-ed-col-name" placeholder="name">' + Schema.escapeHtml(col.name) + "</textarea>";
       html += '<select class="sjs-ed-select sjs-ed-col-ctype">';
       cellTypes.forEach(function (ct) {
         const val = typeof ct === "object" ? ct.value : ct;
@@ -7858,8 +7961,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       const tLoc = Schema.getLocalizableString(it, "title");
       const tVal = tLoc ? tLoc.getLocaleText("") : "";
       card.innerHTML =
-        '<input type="text" class="sjs-ed-input sjs-ed-mti-name" value="' + Schema.escapeHtml(it.name) + '" placeholder="name">' +
-        '<input type="text" class="sjs-ed-input sjs-ed-mti-title" value="' + Schema.escapeHtml(tVal) + '" placeholder="title">' +
+        '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-autogrow sjs-ed-mti-name" placeholder="name">' + Schema.escapeHtml(it.name) + "</textarea>" +
+        '<textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-mti-title" placeholder="' + Schema.escapeHtml(it.name) + '">' + Schema.escapeHtml(tVal) + "</textarea>" +
         '<button type="button" class="sjs-ed-btn-xs sjs-ed-mti-drill">Edit →</button>' +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-mti-del">' + Icons.ui("trash") + "</button>";
       card.querySelector(".sjs-ed-mti-name").addEventListener("change", function (ev) {
@@ -7983,9 +8086,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     if (pType === "condition" || pType === "expression") {
       const box = document.createElement("div");
       box.className = "sjs-ed-expr-field";
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.className = "sjs-ed-input sjs-ed-mono";
+      const inp = document.createElement("textarea");
+      inp.rows = 1;
+      inp.spellcheck = false;
+      inp.className = "sjs-ed-input sjs-ed-mono sjs-ed-autogrow";
       inp.value = val || "";
       inp.placeholder = "{question} = 'value'";
       const wand = document.createElement("button");
@@ -8014,6 +8118,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           value: inp.value,
           onApply: function (expr) {
             inp.value = expr;
+            SurveyEditor.Autogrow.fit(inp);
             updateStatus(expr);
             setPropertyValue(obj, prop, expr, "immediate");
           }
@@ -8080,9 +8185,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     if (pType === "file") {
       const box = document.createElement("div");
       box.className = "sjs-ed-file-field";
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.className = "sjs-ed-input";
+      const inp = document.createElement("textarea");
+      inp.rows = 1;
+      inp.spellcheck = false;
+      inp.setAttribute("data-collapse-data-uri", "");
+      inp.className = "sjs-ed-input sjs-ed-autogrow";
       inp.value = val || "";
       inp.placeholder = "https://... or upload image";
       inp.addEventListener("change", function () {
@@ -8103,6 +8210,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           const reader = new FileReader();
           reader.onload = function (ev) {
             inp.value = ev.target.result;
+            SurveyEditor.Autogrow.fit(inp);
             setPropertyValue(obj, prop, ev.target.result, "immediate");
           };
           reader.readAsDataURL(f);
@@ -8122,12 +8230,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       colIn.type = "color";
       colIn.className = "sjs-ed-color-picker";
       colIn.value = /^#[0-9a-f]{6}$/i.test(val || "") ? val : "#19b394";
-      const txtIn = document.createElement("input");
-      txtIn.type = "text";
-      txtIn.className = "sjs-ed-input sjs-ed-mono";
+      const txtIn = document.createElement("textarea");
+      txtIn.rows = 1;
+      txtIn.spellcheck = false;
+      txtIn.className = "sjs-ed-input sjs-ed-mono sjs-ed-autogrow";
       txtIn.value = val || "";
       colIn.addEventListener("input", function () {
         txtIn.value = colIn.value;
+        SurveyEditor.Autogrow.fit(txtIn);
         setPropertyValue(obj, prop, colIn.value, "debounced");
       });
       txtIn.addEventListener("change", function () {
@@ -8159,7 +8269,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     // 15. Text / HTML
     if (pType === "text" || pType === "html") {
       const ta = document.createElement("textarea");
-      ta.className = "sjs-ed-textarea" + (pType === "html" ? " sjs-ed-mono" : "");
+      ta.className = "sjs-ed-textarea sjs-ed-autogrow" + (pType === "html" ? " sjs-ed-mono" : "");
+      ta.setAttribute("data-multiline", "");
       ta.rows = pType === "html" ? 4 : 2;
       ta.value = val !== undefined && val !== null ? String(val) : "";
       ta.addEventListener("input", function () {
@@ -8197,7 +8308,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         return box;
       }
       const ta = document.createElement("textarea");
-      ta.className = "sjs-ed-textarea";
+      ta.className = "sjs-ed-textarea sjs-ed-autogrow";
+      ta.setAttribute("data-multiline", "");
       ta.rows = 2;
       ta.placeholder = "One item per line";
       ta.value = curArr.join("\n");
@@ -8210,9 +8322,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
     // 17. JSON / Value / Complex array fallback (defaultValue, correctAnswer, htmlconditions, urlconditions, etc.)
     if (pType === "value" || pType === "rowvalue" || pType === "panelvalue" || prop.isArray) {
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.className = "sjs-ed-input sjs-ed-mono";
+      const inp = document.createElement("textarea");
+      inp.rows = 1;
+      inp.spellcheck = false;
+      inp.className = "sjs-ed-input sjs-ed-mono sjs-ed-autogrow";
       if (val === undefined || val === null) inp.value = "";
       else if (typeof val === "object") inp.value = JSON.stringify(val);
       else inp.value = String(val);
@@ -8242,21 +8355,31 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     }
 
     // 18. Standard string / responsiveImageSize / datetime
-    const inp = document.createElement("input");
-    inp.type = pType === "datetime" ? "datetime-local" : "text";
-    inp.className = "sjs-ed-input" + (prop.name === "name" ? " sjs-ed-mono" : "");
+    let inp;
+    if (pType === "datetime") {
+      inp = document.createElement("input");
+      inp.type = "datetime-local";
+      inp.className = "sjs-ed-input";
+    } else {
+      inp = document.createElement("textarea");
+      inp.rows = 1;
+      inp.className = "sjs-ed-input sjs-ed-autogrow" + (prop.name === "name" ? " sjs-ed-mono" : "");
+      if (prop.name === "name") inp.spellcheck = false;
+    }
     inp.value = val !== undefined && val !== null ? String(val) : "";
     if (prop.name === "name") {
       inp.addEventListener("change", function () {
         const next = inp.value.trim();
         if (!next || next === obj.name) {
           inp.value = obj.name;
+          SurveyEditor.Autogrow.fit(inp);
           return;
         }
         const survey = State.getSurvey();
         const desc = State.getSelectedDescriptor();
         if ((desc.kind === "element" || desc.kind === "page") && Schema.collectAllNames(survey).has(next)) {
           inp.value = obj.name;
+          SurveyEditor.Autogrow.fit(inp);
           inp.classList.add("invalid");
           setTimeout(function () { inp.classList.remove("invalid"); }, 1200);
           return;
@@ -8828,7 +8951,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       let html = '<div class="sjs-ed-field-block">';
       html += '<label class="sjs-ed-label">IF Condition Expression</label>';
       html += '<div class="sjs-ed-input-group">';
-      html += '<input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-wiz-expr" value="' + Schema.escapeHtml(draft.expression) + '" placeholder="{q1} = \'yes\'">';
+      html += '<textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-wiz-expr sjs-ed-autogrow" placeholder="{q1} = \'yes\'">' + Schema.escapeHtml(draft.expression) + '</textarea>';
       html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-wiz-wand">' + Icons.ui("wand") + " Visual Builder</button>";
       html += "</div></div>";
 
@@ -8861,7 +8984,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
       if (draft.actionType === "setvaluetrigger") {
         html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Value to Assign</label>';
-        html += '<input type="text" class="sjs-ed-input sjs-ed-wiz-setval" value="' + Schema.escapeHtml(draft.setValue) + '" placeholder="Literal value, number, or JSON"></div>';
+        html += '<textarea rows="1" class="sjs-ed-input sjs-ed-wiz-setval sjs-ed-autogrow" placeholder="Literal value, number, or JSON">' + Schema.escapeHtml(draft.setValue) + '</textarea></div>';
       } else if (draft.actionType === "copyvaluetrigger") {
         html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Source Question (fromName)</label>';
         html += '<select class="sjs-ed-select sjs-ed-wiz-from">';
@@ -8871,7 +8994,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         html += "</select></div>";
       } else if (draft.actionType === "runexpressiontrigger") {
         html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Expression to Run</label>';
-        html += '<input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-wiz-runexpr" value="' + Schema.escapeHtml(draft.setExpression) + '" placeholder="{price} * 0.9"></div>';
+        html += '<textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-wiz-runexpr sjs-ed-autogrow" placeholder="{price} * 0.9">' + Schema.escapeHtml(draft.setExpression) + '</textarea></div>';
       }
 
       wrap.innerHTML = html;
@@ -9057,8 +9180,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       cvs.forEach(function (cv, idx) {
         const chk = Schema.validateExpressionSyntax(cv.expression);
         html += '<tr data-cv-idx="' + idx + '">';
-        html += '<td><input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-cv-name" value="' + Schema.escapeHtml(cv.name || "") + '"></td>';
-        html += '<td><div class="sjs-ed-input-group"><input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-cv-expr" value="' + Schema.escapeHtml(cv.expression || "") + '">';
+        html += '<td><textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-cv-name sjs-ed-autogrow">' + Schema.escapeHtml(cv.name || "") + '</textarea></td>';
+        html += '<td><div class="sjs-ed-input-group"><textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-cv-expr sjs-ed-autogrow">' + Schema.escapeHtml(cv.expression || "") + '</textarea>';
         html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-cv-wand" title="Open Expression Builder">' + Icons.ui("wand") + "</button></div>";
         if (!chk.valid) html += '<div class="sjs-ed-status-err">' + Schema.escapeHtml(chk.error) + "</div>";
         html += "</td>";
@@ -9145,7 +9268,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         html += '<div class="sjs-ed-subcard" data-trig-idx="' + idx + '">';
         html += '<div class="sjs-ed-subcard-head"><strong>' + Schema.escapeHtml(tType) + '</strong><button type="button" class="sjs-ed-icon-btn danger sjs-ed-trig-del">' + Icons.ui("trash") + "</button></div>";
         html += '<div class="sjs-ed-trig-grid">';
-        html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Condition Expression</label><div class="sjs-ed-input-group"><input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-trig-expr" value="' + Schema.escapeHtml(tr.expression || "") + '"><button type="button" class="sjs-ed-icon-btn sjs-ed-trig-wand">' + Icons.ui("wand") + "</button></div></div>";
+        html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">Condition Expression</label><div class="sjs-ed-input-group"><textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-trig-expr sjs-ed-autogrow">' + Schema.escapeHtml(tr.expression || "") + '</textarea><button type="button" class="sjs-ed-icon-btn sjs-ed-trig-wand">' + Icons.ui("wand") + "</button></div></div>";
 
         if (tType === "setvaluetrigger" || tType === "copyvaluetrigger" || tType === "runexpressiontrigger") {
           html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">setToName</label><select class="sjs-ed-select sjs-ed-trig-prop" data-tp="setToName"><option value="">-- Select --</option>';
@@ -9155,7 +9278,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           html += "</select></div>";
         }
         if (tType === "setvaluetrigger") {
-          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">setValue</label><input type="text" class="sjs-ed-input sjs-ed-trig-prop" data-tp="setValue" value="' + Schema.escapeHtml(tr.setValue !== undefined ? String(tr.setValue) : "") + '"></div>';
+          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">setValue</label><textarea rows="1" class="sjs-ed-input sjs-ed-trig-prop sjs-ed-autogrow" data-tp="setValue">' + Schema.escapeHtml(tr.setValue !== undefined ? String(tr.setValue) : "") + '</textarea></div>';
         }
         if (tType === "copyvaluetrigger") {
           html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">fromName</label><select class="sjs-ed-select sjs-ed-trig-prop" data-tp="fromName"><option value="">-- Select --</option>';
@@ -9172,11 +9295,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           html += "</select></div>";
         }
         if (tType === "runexpressiontrigger") {
-          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">runExpression</label><input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-trig-prop" data-tp="runExpression" value="' + Schema.escapeHtml(tr.runExpression || "") + '"></div>';
+          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">runExpression</label><textarea rows="1" class="sjs-ed-input sjs-ed-mono sjs-ed-trig-prop sjs-ed-autogrow" data-tp="runExpression">' + Schema.escapeHtml(tr.runExpression || "") + '</textarea></div>';
         }
         if (tType === "visibletrigger") {
-          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">questions (comma-separated)</label><input type="text" class="sjs-ed-input sjs-ed-trig-list" data-tp="questions" value="' + Schema.escapeHtml((tr.questions || []).join(", ")) + '"></div>';
-          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">pages (comma-separated)</label><input type="text" class="sjs-ed-input sjs-ed-trig-list" data-tp="pages" value="' + Schema.escapeHtml((tr.pages || []).join(", ")) + '"></div>';
+          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">questions (comma-separated)</label><textarea rows="1" class="sjs-ed-input sjs-ed-trig-list sjs-ed-autogrow" data-tp="questions">' + Schema.escapeHtml((tr.questions || []).join(", ")) + '</textarea></div>';
+          html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">pages (comma-separated)</label><textarea rows="1" class="sjs-ed-input sjs-ed-trig-list sjs-ed-autogrow" data-tp="pages">' + Schema.escapeHtml((tr.pages || []).join(", ")) + '</textarea></div>';
         }
         html += "</div></div>";
       });
@@ -9895,7 +10018,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     });
     html += "</select>";
 
-    html += '<input type="text" class="sjs-ed-input sjs-ed-tr-custom-loc" placeholder="Custom code (e.g. es-MX)">';
+    html += '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-autogrow sjs-ed-tr-custom-loc" placeholder="Custom code (e.g. es-MX)"></textarea>';
     html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-tr-add-custom">Add</button>';
     html += "</div>";
 
@@ -9939,10 +10062,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         const defVal = entry.locStr.getLocaleText("") || "";
         html += '<tr data-tr-idx="' + idx + '">';
         html += '<td class="sjs-ed-sticky-col"><div class="sjs-ed-tr-path">' + Schema.escapeHtml(entry.pathLabel) + '</div><code class="sjs-ed-prop-key">' + Schema.escapeHtml(entry.propName) + "</code></td>";
-        html += '<td><input type="text" class="sjs-ed-input sjs-ed-tr-cell" data-loc="" value="' + Schema.escapeHtml(defVal) + '"></td>';
+        html += '<td><textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-tr-cell" data-loc="">' + Schema.escapeHtml(defVal) + "</textarea></td>";
         activeLocales.forEach(function (loc) {
           const val = entry.locStr.getLocaleText(loc) || "";
-          html += '<td><input type="text" class="sjs-ed-input sjs-ed-tr-cell' + (!val && defVal ? " missing" : "") + '" data-loc="' + Schema.escapeHtml(loc) + '" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(defVal) + '"></td>';
+          html += '<td><textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-tr-cell' + (!val && defVal ? " missing" : "") + '" data-loc="' + Schema.escapeHtml(loc) + '" placeholder="' + Schema.escapeHtml(defVal) + '">' + Schema.escapeHtml(val) + "</textarea></td>";
         });
         html += "</tr>";
       });
@@ -10234,10 +10357,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       if (tok.type === "color") {
         html += '<div class="sjs-ed-input-group">';
         html += '<input type="color" class="sjs-ed-color-picker sjs-ed-th-tok-col" data-tok="' + Schema.escapeHtml(tok.key) + '" value="' + Schema.escapeHtml(toHexOrFallback(val, tok.fallback)) + '">';
-        html += '<input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-th-tok-txt" data-tok="' + Schema.escapeHtml(tok.key) + '" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(tok.fallback) + '">';
+        html += '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-mono sjs-ed-autogrow sjs-ed-th-tok-txt" data-tok="' + Schema.escapeHtml(tok.key) + '" placeholder="' + Schema.escapeHtml(tok.fallback) + '">' + Schema.escapeHtml(val) + "</textarea>";
         html += "</div>";
       } else {
-        html += '<input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-th-tok-txt" data-tok="' + Schema.escapeHtml(tok.key) + '" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(tok.fallback) + '">';
+        html += '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-mono sjs-ed-autogrow sjs-ed-th-tok-txt" data-tok="' + Schema.escapeHtml(tok.key) + '" placeholder="' + Schema.escapeHtml(tok.fallback) + '">' + Schema.escapeHtml(val) + "</textarea>";
       }
       html += "</div>";
     });
@@ -10246,7 +10369,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     // Background & Header
     html += '<div class="sjs-ed-pg-cat"><div class="sjs-ed-pg-cat-title">Background & Header</div><div class="sjs-ed-pg-cat-body">';
     html += '<div class="sjs-ed-prop-row"><div class="sjs-ed-prop-head"><span class="sjs-ed-prop-title">Background Image URL</span><code class="sjs-ed-prop-key">backgroundImage</code></div>';
-    html += '<input type="text" class="sjs-ed-input sjs-ed-th-root" data-th="backgroundImage" value="' + Schema.escapeHtml(theme.backgroundImage || "") + '" placeholder="https://... or data:image/..."></div>';
+    html += '<textarea rows="1" spellcheck="false" data-collapse-data-uri class="sjs-ed-input sjs-ed-autogrow sjs-ed-th-root" data-th="backgroundImage" placeholder="https://... or data:image/...">' + Schema.escapeHtml(theme.backgroundImage || "") + "</textarea></div>";
 
     html += '<div class="sjs-ed-prop-row"><div class="sjs-ed-prop-head"><span class="sjs-ed-prop-title">Background Opacity</span><code class="sjs-ed-prop-key">backgroundOpacity</code></div>';
     html += '<input type="number" min="0" max="1" step="0.1" class="sjs-ed-input sjs-ed-th-root-num" data-th="backgroundOpacity" value="' + Schema.escapeHtml(theme.backgroundOpacity !== undefined ? theme.backgroundOpacity : 1) + '"></div>';
@@ -10260,7 +10383,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += '<div class="sjs-ed-prop-row"><div class="sjs-ed-prop-head"><span class="sjs-ed-prop-title">Overlap Content</span><code class="sjs-ed-prop-key">header.overlapEnabled</code></div>';
       html += '<label class="sjs-ed-mini-chk"><input type="checkbox" class="sjs-ed-th-hdr-chk" data-hk="overlapEnabled"' + (header.overlapEnabled ? " checked" : "") + "> Overlap</label></div>";
       html += '<div class="sjs-ed-prop-row"><div class="sjs-ed-prop-head"><span class="sjs-ed-prop-title">Header Background Image</span><code class="sjs-ed-prop-key">header.backgroundImage</code></div>';
-      html += '<input type="text" class="sjs-ed-input sjs-ed-th-hdr-txt" data-hk="backgroundImage" value="' + Schema.escapeHtml(header.backgroundImage || "") + '"></div>';
+      html += '<textarea rows="1" spellcheck="false" data-collapse-data-uri class="sjs-ed-input sjs-ed-autogrow sjs-ed-th-hdr-txt" data-hk="backgroundImage">' + Schema.escapeHtml(header.backgroundImage || "") + "</textarea></div>";
     }
     html += "</div></div>";
 

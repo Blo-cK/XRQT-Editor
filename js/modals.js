@@ -247,7 +247,7 @@
               });
               html += "</select>";
             }
-            html += '<input type="text" class="sjs-ed-input sjs-ed-clause-val" placeholder="Value or {question}" value="' + Schema.escapeHtml(clause.value) + '">';
+            html += '<textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-clause-val" placeholder="Value or {question}">' + Schema.escapeHtml(clause.value) + "</textarea>";
           }
 
           html += '<button type="button" class="sjs-ed-icon-btn sjs-ed-clause-del" title="Remove condition">' + Icons.ui("trash") + "</button>";
@@ -271,7 +271,7 @@
 
       html += '<div class="sjs-ed-field-block">';
       html += '<label class="sjs-ed-label">Generated / Raw Expression</label>';
-      html += '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-expr-raw" rows="3" placeholder="e.g. {age} >= 18 and {country} = \'DE\'">' + Schema.escapeHtml(state.rawExpr) + "</textarea>";
+      html += '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-autogrow sjs-ed-expr-raw" data-multiline spellcheck="false" rows="3" placeholder="e.g. {age} >= 18 and {country} = \'DE\'">' + Schema.escapeHtml(state.rawExpr) + "</textarea>";
       if (check.valid) {
         html += '<div class="sjs-ed-status-ok">' + Icons.ui("check") + " Valid SurveyJS expression syntax</div>";
       } else {
@@ -337,7 +337,10 @@
             state.clauses[idx].value = valInput.value;
             state.rawExpr = buildExpressionFromClauses(state.clauses, state.joiner);
             const rawEl = wrap.querySelector(".sjs-ed-expr-raw");
-            if (rawEl) rawEl.value = state.rawExpr;
+            if (rawEl) {
+              rawEl.value = state.rawExpr;
+              SurveyEditor.Autogrow.fit(rawEl);
+            }
             updateValidationOnly();
           });
         }
@@ -370,6 +373,7 @@
           const end = rawEl.selectionEnd || rawEl.value.length;
           rawEl.value = rawEl.value.slice(0, start) + ins + rawEl.value.slice(end);
           state.rawExpr = rawEl.value;
+          SurveyEditor.Autogrow.fit(rawEl);
           rawEl.focus();
           updateValidationOnly();
         });
@@ -449,7 +453,7 @@
     const wrap = document.createElement("div");
     wrap.innerHTML =
       helpHtml +
-      '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-fast-entry" rows="10" placeholder="' + placeholderAttr + '">' +
+      '<textarea class="sjs-ed-textarea sjs-ed-mono sjs-ed-autogrow sjs-ed-fast-entry" data-multiline spellcheck="false" rows="10" placeholder="' + placeholderAttr + '">' +
       Schema.escapeHtml(lines.join("\n")) +
       "</textarea>";
 

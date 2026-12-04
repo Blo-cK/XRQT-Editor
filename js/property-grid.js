@@ -93,13 +93,13 @@
       cols.forEach(function (c, cIdx) {
         const cur = matrixEl.cells.getCellText(rIdx, cIdx) || "";
         html +=
-          '<td><input type="text" class="sjs-ed-input sjs-ed-cell-ovr" data-r="' +
+          '<td><textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-cell-ovr" data-r="' +
           rIdx +
           '" data-c="' +
           cIdx +
-          '" value="' +
+          '" placeholder="Default">' +
           Schema.escapeHtml(cur) +
-          '" placeholder="Default"></td>';
+          "</textarea></td>";
       });
       html += "</tr>";
     });
@@ -178,9 +178,9 @@
       const txtTitle = ' title="Optional display text (leave blank to show value)"';
 
       row.innerHTML =
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-val" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(valPlaceholder) + '"' + valTitle + ">" +
-        '<input type="text" class="sjs-ed-input sjs-ed-pg-it-txt" value="' + Schema.escapeHtml(txt) + '" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '"' + txtTitle + ">" +
-        (isImage ? '<input type="text" class="sjs-ed-input sjs-ed-pg-it-img" value="' + Schema.escapeHtml(it.imageLink || "") + '" placeholder="imageLink">' : "") +
+        '<textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-pg-it-val" placeholder="' + Schema.escapeHtml(valPlaceholder) + '"' + valTitle + ">" + Schema.escapeHtml(val) + "</textarea>" +
+        '<textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-pg-it-txt" placeholder="' + Schema.escapeHtml(txtPlaceholder) + '"' + txtTitle + ">" + Schema.escapeHtml(txt) + "</textarea>" +
+        (isImage ? '<textarea rows="1" spellcheck="false" data-collapse-data-uri class="sjs-ed-input sjs-ed-autogrow sjs-ed-pg-it-img" placeholder="imageLink">' + Schema.escapeHtml(it.imageLink || "") + "</textarea>" : "") +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-vis ' + (it.visibleIf ? "active" : "") + '" title="Item visibleIf">' + Icons.ui("wand") + "</button>" +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-pg-it-del" title="Remove">' + Icons.ui("trash") + "</button>";
 
@@ -355,7 +355,7 @@
       const card = document.createElement("div");
       card.className = "sjs-ed-subcard";
       let html = '<div class="sjs-ed-pg-col-row">';
-      html += '<input type="text" class="sjs-ed-input sjs-ed-col-name" value="' + Schema.escapeHtml(col.name) + '" placeholder="name">';
+      html += '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-autogrow sjs-ed-col-name" placeholder="name">' + Schema.escapeHtml(col.name) + "</textarea>";
       html += '<select class="sjs-ed-select sjs-ed-col-ctype">';
       cellTypes.forEach(function (ct) {
         const val = typeof ct === "object" ? ct.value : ct;
@@ -412,8 +412,8 @@
       const tLoc = Schema.getLocalizableString(it, "title");
       const tVal = tLoc ? tLoc.getLocaleText("") : "";
       card.innerHTML =
-        '<input type="text" class="sjs-ed-input sjs-ed-mti-name" value="' + Schema.escapeHtml(it.name) + '" placeholder="name">' +
-        '<input type="text" class="sjs-ed-input sjs-ed-mti-title" value="' + Schema.escapeHtml(tVal) + '" placeholder="title">' +
+        '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-autogrow sjs-ed-mti-name" placeholder="name">' + Schema.escapeHtml(it.name) + "</textarea>" +
+        '<textarea rows="1" class="sjs-ed-input sjs-ed-autogrow sjs-ed-mti-title" placeholder="' + Schema.escapeHtml(it.name) + '">' + Schema.escapeHtml(tVal) + "</textarea>" +
         '<button type="button" class="sjs-ed-btn-xs sjs-ed-mti-drill">Edit →</button>' +
         '<button type="button" class="sjs-ed-icon-btn sjs-ed-mti-del">' + Icons.ui("trash") + "</button>";
       card.querySelector(".sjs-ed-mti-name").addEventListener("change", function (ev) {
@@ -537,9 +537,10 @@
     if (pType === "condition" || pType === "expression") {
       const box = document.createElement("div");
       box.className = "sjs-ed-expr-field";
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.className = "sjs-ed-input sjs-ed-mono";
+      const inp = document.createElement("textarea");
+      inp.rows = 1;
+      inp.spellcheck = false;
+      inp.className = "sjs-ed-input sjs-ed-mono sjs-ed-autogrow";
       inp.value = val || "";
       inp.placeholder = "{question} = 'value'";
       const wand = document.createElement("button");
@@ -568,6 +569,7 @@
           value: inp.value,
           onApply: function (expr) {
             inp.value = expr;
+            SurveyEditor.Autogrow.fit(inp);
             updateStatus(expr);
             setPropertyValue(obj, prop, expr, "immediate");
           }
@@ -634,9 +636,11 @@
     if (pType === "file") {
       const box = document.createElement("div");
       box.className = "sjs-ed-file-field";
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.className = "sjs-ed-input";
+      const inp = document.createElement("textarea");
+      inp.rows = 1;
+      inp.spellcheck = false;
+      inp.setAttribute("data-collapse-data-uri", "");
+      inp.className = "sjs-ed-input sjs-ed-autogrow";
       inp.value = val || "";
       inp.placeholder = "https://... or upload image";
       inp.addEventListener("change", function () {
@@ -657,6 +661,7 @@
           const reader = new FileReader();
           reader.onload = function (ev) {
             inp.value = ev.target.result;
+            SurveyEditor.Autogrow.fit(inp);
             setPropertyValue(obj, prop, ev.target.result, "immediate");
           };
           reader.readAsDataURL(f);
@@ -676,12 +681,14 @@
       colIn.type = "color";
       colIn.className = "sjs-ed-color-picker";
       colIn.value = /^#[0-9a-f]{6}$/i.test(val || "") ? val : "#19b394";
-      const txtIn = document.createElement("input");
-      txtIn.type = "text";
-      txtIn.className = "sjs-ed-input sjs-ed-mono";
+      const txtIn = document.createElement("textarea");
+      txtIn.rows = 1;
+      txtIn.spellcheck = false;
+      txtIn.className = "sjs-ed-input sjs-ed-mono sjs-ed-autogrow";
       txtIn.value = val || "";
       colIn.addEventListener("input", function () {
         txtIn.value = colIn.value;
+        SurveyEditor.Autogrow.fit(txtIn);
         setPropertyValue(obj, prop, colIn.value, "debounced");
       });
       txtIn.addEventListener("change", function () {
@@ -713,7 +720,8 @@
     // 15. Text / HTML
     if (pType === "text" || pType === "html") {
       const ta = document.createElement("textarea");
-      ta.className = "sjs-ed-textarea" + (pType === "html" ? " sjs-ed-mono" : "");
+      ta.className = "sjs-ed-textarea sjs-ed-autogrow" + (pType === "html" ? " sjs-ed-mono" : "");
+      ta.setAttribute("data-multiline", "");
       ta.rows = pType === "html" ? 4 : 2;
       ta.value = val !== undefined && val !== null ? String(val) : "";
       ta.addEventListener("input", function () {
@@ -751,7 +759,8 @@
         return box;
       }
       const ta = document.createElement("textarea");
-      ta.className = "sjs-ed-textarea";
+      ta.className = "sjs-ed-textarea sjs-ed-autogrow";
+      ta.setAttribute("data-multiline", "");
       ta.rows = 2;
       ta.placeholder = "One item per line";
       ta.value = curArr.join("\n");
@@ -764,9 +773,10 @@
 
     // 17. JSON / Value / Complex array fallback (defaultValue, correctAnswer, htmlconditions, urlconditions, etc.)
     if (pType === "value" || pType === "rowvalue" || pType === "panelvalue" || prop.isArray) {
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.className = "sjs-ed-input sjs-ed-mono";
+      const inp = document.createElement("textarea");
+      inp.rows = 1;
+      inp.spellcheck = false;
+      inp.className = "sjs-ed-input sjs-ed-mono sjs-ed-autogrow";
       if (val === undefined || val === null) inp.value = "";
       else if (typeof val === "object") inp.value = JSON.stringify(val);
       else inp.value = String(val);
@@ -796,21 +806,31 @@
     }
 
     // 18. Standard string / responsiveImageSize / datetime
-    const inp = document.createElement("input");
-    inp.type = pType === "datetime" ? "datetime-local" : "text";
-    inp.className = "sjs-ed-input" + (prop.name === "name" ? " sjs-ed-mono" : "");
+    let inp;
+    if (pType === "datetime") {
+      inp = document.createElement("input");
+      inp.type = "datetime-local";
+      inp.className = "sjs-ed-input";
+    } else {
+      inp = document.createElement("textarea");
+      inp.rows = 1;
+      inp.className = "sjs-ed-input sjs-ed-autogrow" + (prop.name === "name" ? " sjs-ed-mono" : "");
+      if (prop.name === "name") inp.spellcheck = false;
+    }
     inp.value = val !== undefined && val !== null ? String(val) : "";
     if (prop.name === "name") {
       inp.addEventListener("change", function () {
         const next = inp.value.trim();
         if (!next || next === obj.name) {
           inp.value = obj.name;
+          SurveyEditor.Autogrow.fit(inp);
           return;
         }
         const survey = State.getSurvey();
         const desc = State.getSelectedDescriptor();
         if ((desc.kind === "element" || desc.kind === "page") && Schema.collectAllNames(survey).has(next)) {
           inp.value = obj.name;
+          SurveyEditor.Autogrow.fit(inp);
           inp.classList.add("invalid");
           setTimeout(function () { inp.classList.remove("invalid"); }, 1200);
           return;

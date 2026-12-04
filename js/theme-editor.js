@@ -146,10 +146,10 @@
       if (tok.type === "color") {
         html += '<div class="sjs-ed-input-group">';
         html += '<input type="color" class="sjs-ed-color-picker sjs-ed-th-tok-col" data-tok="' + Schema.escapeHtml(tok.key) + '" value="' + Schema.escapeHtml(toHexOrFallback(val, tok.fallback)) + '">';
-        html += '<input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-th-tok-txt" data-tok="' + Schema.escapeHtml(tok.key) + '" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(tok.fallback) + '">';
+        html += '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-mono sjs-ed-autogrow sjs-ed-th-tok-txt" data-tok="' + Schema.escapeHtml(tok.key) + '" placeholder="' + Schema.escapeHtml(tok.fallback) + '">' + Schema.escapeHtml(val) + "</textarea>";
         html += "</div>";
       } else {
-        html += '<input type="text" class="sjs-ed-input sjs-ed-mono sjs-ed-th-tok-txt" data-tok="' + Schema.escapeHtml(tok.key) + '" value="' + Schema.escapeHtml(val) + '" placeholder="' + Schema.escapeHtml(tok.fallback) + '">';
+        html += '<textarea rows="1" spellcheck="false" class="sjs-ed-input sjs-ed-mono sjs-ed-autogrow sjs-ed-th-tok-txt" data-tok="' + Schema.escapeHtml(tok.key) + '" placeholder="' + Schema.escapeHtml(tok.fallback) + '">' + Schema.escapeHtml(val) + "</textarea>";
       }
       html += "</div>";
     });
@@ -158,7 +158,7 @@
     // Background & Header
     html += '<div class="sjs-ed-pg-cat"><div class="sjs-ed-pg-cat-title">Background & Header</div><div class="sjs-ed-pg-cat-body">';
     html += '<div class="sjs-ed-prop-row"><div class="sjs-ed-prop-head"><span class="sjs-ed-prop-title">Background Image URL</span><code class="sjs-ed-prop-key">backgroundImage</code></div>';
-    html += '<input type="text" class="sjs-ed-input sjs-ed-th-root" data-th="backgroundImage" value="' + Schema.escapeHtml(theme.backgroundImage || "") + '" placeholder="https://... or data:image/..."></div>';
+    html += '<textarea rows="1" spellcheck="false" data-collapse-data-uri class="sjs-ed-input sjs-ed-autogrow sjs-ed-th-root" data-th="backgroundImage" placeholder="https://... or data:image/...">' + Schema.escapeHtml(theme.backgroundImage || "") + "</textarea></div>";
 
     html += '<div class="sjs-ed-prop-row"><div class="sjs-ed-prop-head"><span class="sjs-ed-prop-title">Background Opacity</span><code class="sjs-ed-prop-key">backgroundOpacity</code></div>';
     html += '<input type="number" min="0" max="1" step="0.1" class="sjs-ed-input sjs-ed-th-root-num" data-th="backgroundOpacity" value="' + Schema.escapeHtml(theme.backgroundOpacity !== undefined ? theme.backgroundOpacity : 1) + '"></div>';
@@ -172,7 +172,7 @@
       html += '<div class="sjs-ed-prop-row"><div class="sjs-ed-prop-head"><span class="sjs-ed-prop-title">Overlap Content</span><code class="sjs-ed-prop-key">header.overlapEnabled</code></div>';
       html += '<label class="sjs-ed-mini-chk"><input type="checkbox" class="sjs-ed-th-hdr-chk" data-hk="overlapEnabled"' + (header.overlapEnabled ? " checked" : "") + "> Overlap</label></div>";
       html += '<div class="sjs-ed-prop-row"><div class="sjs-ed-prop-head"><span class="sjs-ed-prop-title">Header Background Image</span><code class="sjs-ed-prop-key">header.backgroundImage</code></div>';
-      html += '<input type="text" class="sjs-ed-input sjs-ed-th-hdr-txt" data-hk="backgroundImage" value="' + Schema.escapeHtml(header.backgroundImage || "") + '"></div>';
+      html += '<textarea rows="1" spellcheck="false" data-collapse-data-uri class="sjs-ed-input sjs-ed-autogrow sjs-ed-th-hdr-txt" data-hk="backgroundImage">' + Schema.escapeHtml(header.backgroundImage || "") + "</textarea></div>";
     }
     html += "</div></div>";
 
