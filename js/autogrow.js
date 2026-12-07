@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 Robert Bienert
+ * SPDX-License-Identifier: Apache-2.0
+ */
 /* Auto-growing text fields.
  *
  * Every <textarea class="sjs-ed-autogrow"> wraps at word boundaries and grows
