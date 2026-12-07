@@ -1,0 +1,14 @@
+XRQT (XRQT Editor)
+Copyright 2026 Robert Bienert
+
+This product includes software developed by Robert Bienert as part of the XRQT project.
+
+XRQT is an independent open-source project and is not affiliated with or endorsed by Devsoft Baltic OÜ / SurveyJS.
+
+------------------------------------------------------------------------
+Third-Party Components
+------------------------------------------------------------------------
+
+SurveyJS Form Library (survey-core, survey-js-ui, survey.i18n, themes) v3.2.7
+Copyright (c) 2015-2026 Devsoft Baltic OÜ - http://surveyjs.io/
+Licensed under the MIT License (see vendor/LICENSE-surveyjs-mit.txt).

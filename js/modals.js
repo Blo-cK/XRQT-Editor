@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 Robert Bienert
+ * SPDX-License-Identifier: Apache-2.0
+ */
 (function (global) {
   "use strict";
 
@@ -507,7 +511,7 @@
 
   function openNewSurveyModal() {
     const State = SurveyEditor.State;
-    const editorMode = State.getEditorMode ? State.getEditorMode() : "all";
+    const editorMode = State.getEditorMode ? State.getEditorMode() : "xrtoolkit";
     const templates = State.TEMPLATES;
     const wrap = document.createElement("div");
     wrap.className = "sjs-ed-template-grid";

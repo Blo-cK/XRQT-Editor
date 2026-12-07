@@ -36,5 +36,6 @@ Built strictly on top of the **MIT-licensed SurveyJS Form Library** (`survey-cor
    - Theme JSON is kept strictly separate from Survey JSON so exported Survey JSON files stay clean for Unity Engine ingestion.
 
 ## Licensing
-- Editor application code: custom standalone implementation.
-- Bundled vendor libraries in `vendor/`: MIT-licensed `survey-core` and `survey-js-ui` v3.2.7 (`vendor/LICENSE-surveyjs-mit.txt`).
+- **XRQT Editor application code** (`js/`, `css/`, and editor shell in `index.html`): Copyright 2026 Robert Bienert, licensed under the **Apache License 2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+- **Bundled third-party libraries** in `vendor/` (`survey-core` and `survey-js-ui` v3.2.7): Copyright (c) 2015–2026 Devsoft Baltic OÜ, licensed under the **MIT License** ([vendor/LICENSE-surveyjs-mit.txt](vendor/LICENSE-surveyjs-mit.txt)).
+- **Disclaimer:** XRQT is an independent open-source project and is not affiliated with or endorsed by Devsoft Baltic OÜ / SurveyJS.

@@ -1,4 +1,50 @@
 <!DOCTYPE html>
+<!--
+  XRQT (XRQT Editor)
+  Copyright 2026 Robert Bienert
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+  SPDX-License-Identifier: Apache-2.0
+
+  XRQT is an independent open-source project and is not affiliated with
+  or endorsed by Devsoft Baltic OÜ / SurveyJS.
+
+  ========================================================================
+  Third-Party Software Notices (Bundled Inline)
+  ========================================================================
+
+  SurveyJS Form Library (survey-core, survey-js-ui, survey.i18n, themes) v3.2.7
+  Copyright (c) 2015-2026 Devsoft Baltic OÜ - http://surveyjs.io/
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -283,7 +329,7 @@ html, body {
   color: var(--ed-text-muted);
 }
 
-/* Prominent Top-Bar Mode Toggle (All vs XRToolkit Support) */
+/* Prominent Top-Bar Mode Toggle (XRToolkit Support vs Full SurveyJS) */
 .sjs-ed-mode-switch {
   display: inline-flex;
   align-items: center;
@@ -2746,8 +2792,8 @@ th:hover .sjs-ed-mdcol-del,
       </div>
 
       <div class="sjs-ed-mode-switch" role="group" aria-label="Editor Feature Mode">
-        <button type="button" class="sjs-ed-mode-btn active" data-editor-mode="all">All</button>
-        <button type="button" class="sjs-ed-mode-btn" data-editor-mode="xrtoolkit">XRToolkit Support</button>
+        <button type="button" class="sjs-ed-mode-btn active" data-editor-mode="xrtoolkit" title="Show only question types and features supported by XRQT">XRToolkit Support</button>
+        <button type="button" class="sjs-ed-mode-btn" data-editor-mode="all" title="Full SurveyJS feature set (for viewing or editing imported SurveyJS questionnaires)">Full SurveyJS</button>
       </div>
 
       <nav class="sjs-ed-tabs" role="tablist" aria-label="Editor Views">
@@ -4344,7 +4390,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   const STORAGE_KEY_SURVEY = "sjs_offline_editor_survey_v1";
   const STORAGE_KEY_THEME = "sjs_offline_editor_theme_v1";
-  const STORAGE_KEY_MODE = "sjs_offline_editor_mode_v1";
+  const STORAGE_KEY_MODE = "sjs_offline_editor_mode_v2";
   const MAX_HISTORY = 60;
 
   const DEFAULT_THEME = {
@@ -4654,7 +4700,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   let survey = null;
   let themeJson = deepClone(DEFAULT_THEME);
   let activeTab = "designer";
-  let editorMode = "all";
+  let editorMode = "xrtoolkit";
   let currentPageName = "page1";
   let selectedTarget = { kind: "survey" };
   let showAdvancedProps = false;
@@ -4888,7 +4934,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   }
 
   function setEditorMode(mode) {
-    const next = mode === "xrtoolkit" ? "xrtoolkit" : "all";
+    const next = mode === "all" ? "all" : "xrtoolkit";
     if (editorMode === next) return;
     flushDebouncedCommit();
     editorMode = next;
@@ -4978,7 +5024,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       }
     }
     const savedMode = safeStorageGet(STORAGE_KEY_MODE);
-    editorMode = savedMode === "xrtoolkit" ? "xrtoolkit" : "all";
+    editorMode = savedMode === "all" ? "all" : "xrtoolkit";
     if (!Schema.isTabSupportedInMode(activeTab, editorMode)) {
       activeTab = "designer";
     }
@@ -5536,7 +5582,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function openNewSurveyModal() {
     const State = SurveyEditor.State;
-    const editorMode = State.getEditorMode ? State.getEditorMode() : "all";
+    const editorMode = State.getEditorMode ? State.getEditorMode() : "xrtoolkit";
     const templates = State.TEMPLATES;
     const wrap = document.createElement("div");
     wrap.className = "sjs-ed-template-grid";
@@ -6802,8 +6848,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           " existing element(s) are not implemented in XRToolkit (<code>" +
           unsupported.slice(0, 4).map(function (u) { return Schema.escapeHtml(u.name + ": " + u.type); }).join(", ") +
           (unsupported.length > 4 ? ", ..." : "") +
-          "</code>). Your JSON is untouched — convert them to an XRToolkit-supported type or switch to All Features.</div>";
-        html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-xr-switch-all">Show All Features</button>';
+          "</code>). Your JSON is untouched — convert them to an XRToolkit-supported type or switch to Full SurveyJS.</div>";
+        html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-xr-switch-all">Switch to Full SurveyJS</button>';
         html += "</div>";
       }
     }
@@ -10759,7 +10805,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       });
     });
 
-    // Mode switching (All vs XRToolkit Support)
+    // Mode switching (XRToolkit Support vs Full SurveyJS)
     document.querySelectorAll(".sjs-ed-mode-btn[data-editor-mode]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         State.setEditorMode(btn.getAttribute("data-editor-mode"));

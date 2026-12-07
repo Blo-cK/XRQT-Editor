@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 Robert Bienert
+ * SPDX-License-Identifier: Apache-2.0
+ */
 (function (global) {
   "use strict";
 
@@ -7,7 +11,7 @@
 
   const STORAGE_KEY_SURVEY = "sjs_offline_editor_survey_v1";
   const STORAGE_KEY_THEME = "sjs_offline_editor_theme_v1";
-  const STORAGE_KEY_MODE = "sjs_offline_editor_mode_v1";
+  const STORAGE_KEY_MODE = "sjs_offline_editor_mode_v2";
   const MAX_HISTORY = 60;
 
   const DEFAULT_THEME = {
@@ -317,7 +321,7 @@
   let survey = null;
   let themeJson = deepClone(DEFAULT_THEME);
   let activeTab = "designer";
-  let editorMode = "all";
+  let editorMode = "xrtoolkit";
   let currentPageName = "page1";
   let selectedTarget = { kind: "survey" };
   let showAdvancedProps = false;
@@ -551,7 +555,7 @@
   }
 
   function setEditorMode(mode) {
-    const next = mode === "xrtoolkit" ? "xrtoolkit" : "all";
+    const next = mode === "all" ? "all" : "xrtoolkit";
     if (editorMode === next) return;
     flushDebouncedCommit();
     editorMode = next;
@@ -641,7 +645,7 @@
       }
     }
     const savedMode = safeStorageGet(STORAGE_KEY_MODE);
-    editorMode = savedMode === "xrtoolkit" ? "xrtoolkit" : "all";
+    editorMode = savedMode === "all" ? "all" : "xrtoolkit";
     if (!Schema.isTabSupportedInMode(activeTab, editorMode)) {
       activeTab = "designer";
     }

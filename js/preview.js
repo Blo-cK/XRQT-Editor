@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 Robert Bienert
+ * SPDX-License-Identifier: Apache-2.0
+ */
 (function (global) {
   "use strict";
 

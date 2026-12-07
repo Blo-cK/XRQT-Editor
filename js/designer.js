@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 Robert Bienert
+ * SPDX-License-Identifier: Apache-2.0
+ */
 (function (global) {
   "use strict";
 
@@ -865,8 +869,8 @@
           " existing element(s) are not implemented in XRToolkit (<code>" +
           unsupported.slice(0, 4).map(function (u) { return Schema.escapeHtml(u.name + ": " + u.type); }).join(", ") +
           (unsupported.length > 4 ? ", ..." : "") +
-          "</code>). Your JSON is untouched — convert them to an XRToolkit-supported type or switch to All Features.</div>";
-        html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-xr-switch-all">Show All Features</button>';
+          "</code>). Your JSON is untouched — convert them to an XRToolkit-supported type or switch to Full SurveyJS.</div>";
+        html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-xr-switch-all">Switch to Full SurveyJS</button>';
         html += "</div>";
       }
     }

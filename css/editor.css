@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 Robert Bienert
+ * SPDX-License-Identifier: Apache-2.0
+ */
 /* XRQT Editor (based on SurveyJS) — Scoped IDE styles (isolated from .sd-root-modern) */
 :root {
   --ed-bg: #f1f5f9;
@@ -123,7 +127,7 @@ html, body {
   color: var(--ed-text-muted);
 }
 
-/* Prominent Top-Bar Mode Toggle (All vs XRToolkit Support) */
+/* Prominent Top-Bar Mode Toggle (XRToolkit Support vs Full SurveyJS) */
 .sjs-ed-mode-switch {
   display: inline-flex;
   align-items: center;

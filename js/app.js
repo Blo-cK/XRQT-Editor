@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 Robert Bienert
+ * SPDX-License-Identifier: Apache-2.0
+ */
 (function (global) {
   "use strict";
 
@@ -152,7 +156,7 @@
       });
     });
 
-    // Mode switching (All vs XRToolkit Support)
+    // Mode switching (XRToolkit Support vs Full SurveyJS)
     document.querySelectorAll(".sjs-ed-mode-btn[data-editor-mode]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         State.setEditorMode(btn.getAttribute("data-editor-mode"));
