@@ -1,4 +1,4 @@
-/* SurveyJS Local Web Editor — Scoped IDE styles (isolated from .sd-root-modern) */
+/* XRQT Editor (based on SurveyJS) — Scoped IDE styles (isolated from .sd-root-modern) */
 :root {
   --ed-bg: #f1f5f9;
   --ed-surface: #ffffff;
@@ -83,7 +83,7 @@ html, body {
 .sjs-ed-brand {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-weight: 700;
   font-size: 13px;
   color: var(--ed-text);
@@ -94,13 +94,33 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
+  min-width: 28px;
   height: 28px;
+  padding: 0 6px;
   border-radius: 7px;
   background: var(--ed-accent);
   color: #fff;
   font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.sjs-ed-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.sjs-ed-brand-title {
+  font-weight: 700;
   font-size: 13px;
+  color: var(--ed-text);
+}
+
+.sjs-ed-brand-sub {
+  font-weight: 500;
+  font-size: 10px;
+  color: var(--ed-text-muted);
 }
 
 /* Prominent Top-Bar Mode Toggle (All vs XRToolkit Support) */

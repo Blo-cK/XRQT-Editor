@@ -1,6 +1,7 @@
-# SurveyJS Local Web Editor
+# XRQT Editor
+<sub>based on SurveyJS</sub>
 
-A 100% offline, open-source SurveyJS schema editor designed to open directly as a single self-contained local website file (`index.html` over `file://`) in **Firefox** (including sandboxed Flatpak Firefox) and **Chrome** without requiring any web server, bundler, or internet connection.
+A 100% offline, open-source questionnaire editor for the **XR Questionnaire Toolkit (XRQT)** (based on SurveyJS), designed to open directly as a single self-contained local website file (`index.html` over `file://`) in **Firefox** (including sandboxed Flatpak Firefox) and **Chrome** without requiring any web server, bundler, or internet connection.
 
 Built strictly on top of the **MIT-licensed SurveyJS Form Library** (`survey-core` and `survey-js-ui` v3.2.7) with zero commercial `survey-creator` dependencies. Source stylesheets, scripts, and vendor bundles are kept cleanly in `css/`, `js/`, and `vendor/` and compiled inline into `index.html`.
 
