@@ -616,7 +616,7 @@
     return html;
   }
 
-  function renderStatusBadges(el) {
+  function renderStatusBadges(el, containerKind) {
     const badges = [];
     const type = el.getType ? el.getType() : "text";
     const editorMode = State.getEditorMode();
@@ -628,6 +628,11 @@
         ? "⚠ Phase 4 / No VR-UI yet (" + Schema.escapeHtml(type) + ")"
         : "⚠ Unsupported in XRToolkit (" + Schema.escapeHtml(type) + ")";
       badges.push('<span class="sjs-ed-badge xr-warn">' + xrMsg + "</span>");
+    } else if (editorMode === "xrtoolkit" && el.isPanel && containerKind === "panel" && Schema.getXrNestedPanelWarning) {
+      const nestedWarn = Schema.getXrNestedPanelWarning();
+      if (nestedWarn) {
+        badges.push('<span class="sjs-ed-badge xr-warn">⚠ ' + Schema.escapeHtml(nestedWarn) + "</span>");
+      }
     } else if (editorMode === "xrtoolkit" && Schema.getXrElementNote) {
       const xrNote = Schema.getXrElementNote(type);
       if (xrNote) {
@@ -649,7 +654,8 @@
     const editorMode = State.getEditorMode();
     const mappedXrTarget = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
     const isMappedXr = Boolean(mappedXrTarget);
-    const isUnsupportedXr = !Schema.isElementSupportedInMode(type, editorMode) && !isMappedXr;
+    const isNestedXrPanel = editorMode === "xrtoolkit" && Boolean(el.isPanel) && containerKind === "panel";
+    const isUnsupportedXr = (!Schema.isElementSupportedInMode(type, editorMode) && !isMappedXr) || isNestedXrPanel;
     const selectedDesc = State.getSelectedDescriptor();
     const isSelected =
       selectedDesc &&
@@ -738,11 +744,14 @@
       html += "</div>";
     }
 
-    html += renderStatusBadges(el);
+    html += renderStatusBadges(el, containerKind);
 
     if (el.isPanel) {
+      const panelEmptyText = isNestedXrPanel
+        ? "Nested panel — flattened into outer panel in Unity"
+        : "Drop elements into Panel or click Add";
       html += '<div class="sjs-ed-nested-zone">';
-      html += renderElementsDropzone(el.elements || [], "panel", el.name, "Drop elements into Panel or click Add");
+      html += renderElementsDropzone(el.elements || [], "panel", el.name, panelEmptyText);
       html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-inner" data-inner-kind="panel" data-inner-name="' + Schema.escapeHtml(el.name) + '">' + Icons.ui("plus") + " Add Question to Panel</button>";
       html += "</div>";
     } else if (type === "paneldynamic") {
@@ -829,6 +838,7 @@
     const pages = survey.pages || [];
     const currentPageName = State.getCurrentPageName();
     const selectedDesc = State.getSelectedDescriptor();
+    const editorMode = State.getEditorMode();
 
     let html = '<div class="sjs-ed-designer-toolbar">';
     html += '<div class="sjs-ed-page-pills">';
@@ -847,6 +857,10 @@
         "</span></button>";
     });
     html += '<button type="button" class="sjs-ed-page-pill add-page" title="Add New Page">' + Icons.ui("plus") + " Add Page</button>";
+    if (editorMode === "xrtoolkit") {
+      html +=
+        '<button type="button" class="sjs-ed-xr-info-btn sjs-ed-xr-layout-info-btn" title="How XRQT Unity interprets Pages & Panels" aria-label="How XRQT Unity interprets Pages and Panels">i</button>';
+    }
     html += "</div>";
 
     html += '<div class="sjs-ed-view-mode">';
@@ -857,7 +871,6 @@
 
     html += '<div class="sjs-ed-canvas-scroll">';
 
-    const editorMode = State.getEditorMode();
     if (editorMode === "xrtoolkit") {
       const unsupported = Schema.findUnsupportedXrElements(survey);
       if (unsupported.length > 0) {
@@ -933,7 +946,11 @@
       } else {
         html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
       }
-      html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-panel" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Panel</button>";
+      const addPanelTitle =
+        editorMode === "xrtoolkit"
+          ? ' title="Group elements to display together on one screen in Unity (max. 1 panel level deep)"'
+          : "";
+      html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-panel" data-page-name="' + Schema.escapeHtml(page.name) + '"' + addPanelTitle + ">" + Icons.ui("plus") + " Add Panel</button>";
       html += "</div>";
       html += "</div>";
     });
@@ -1011,6 +1028,12 @@
     rootEl.querySelectorAll(".sjs-ed-xr-switch-all").forEach(function (btn) {
       btn.addEventListener("click", function () {
         State.setEditorMode("all");
+      });
+    });
+    rootEl.querySelectorAll(".sjs-ed-xr-layout-info-btn").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        Modals.openXrLayoutInfoPopover(btn);
       });
     });
 

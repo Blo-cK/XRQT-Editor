@@ -180,6 +180,9 @@
     elementNotes: {
       boolean: "XRQT: represented as a radio button group with prefilled answers"
     },
+    pageNote: "XRQT: In Unity, pages are interpreted as logical groups (the page title can optionally be displayed). Elements placed directly on a page are shown one at a time — wrap elements in a Panel to display them together on one screen.",
+    panelNote: "XRQT: In Unity, a panel is interpreted as a single screen displaying all contained elements together. Only 1 panel level deep is supported.",
+    nestedPanelWarning: "XRQT: Only 1 panel level deep is supported — nested panels are interpreted by flattening them into the outer panel in Unity.",
     phase4ElementTypes: ["text", "comment"],
     defaultQuestionType: "rating",
     supportedTabs: ["designer", "preview", "logic", "json", "translation"]
@@ -195,6 +198,30 @@
 
   function getXrElementNote(type) {
     return (XRTOOLKIT_CONFIG.elementNotes && XRTOOLKIT_CONFIG.elementNotes[type]) || null;
+  }
+
+  function getXrPageNote() {
+    return XRTOOLKIT_CONFIG.pageNote || null;
+  }
+
+  function getXrPanelNote() {
+    return XRTOOLKIT_CONFIG.panelNote || null;
+  }
+
+  function getXrNestedPanelWarning() {
+    return XRTOOLKIT_CONFIG.nestedPanelWarning || null;
+  }
+
+  function isPanelNested(survey, element) {
+    if (!survey || !element || !element.isPanel) return false;
+    let cur = element;
+    while (cur) {
+      const parentInfo = getParentContainer(survey, cur);
+      if (!parentInfo) return false;
+      if (parentInfo.ownerType === "panel") return true;
+      cur = parentInfo.owner;
+    }
+    return false;
   }
 
   function isElementSupportedInMode(type, editorMode) {
@@ -1240,6 +1267,10 @@
     isElementPhase4InXr: isElementPhase4InXr,
     getXrMappedType: getXrMappedType,
     getXrElementNote: getXrElementNote,
+    getXrPageNote: getXrPageNote,
+    getXrPanelNote: getXrPanelNote,
+    getXrNestedPanelWarning: getXrNestedPanelWarning,
+    isPanelNested: isPanelNested,
     isTabSupportedInMode: isTabSupportedInMode,
     getConvertibleTypesForMode: getConvertibleTypesForMode,
     findUnsupportedXrElements: findUnsupportedXrElements,

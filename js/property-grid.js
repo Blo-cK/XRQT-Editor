@@ -959,6 +959,28 @@
     // Categories
     const scrollBox = document.createElement("div");
     scrollBox.className = "sjs-ed-pg-scroll";
+    if (State.getEditorMode() === "xrtoolkit") {
+      if (typeName === "page" && Schema.getXrPageNote) {
+        const pgNote = Schema.getXrPageNote();
+        if (pgNote) {
+          const noteEl = document.createElement("div");
+          noteEl.className = "sjs-ed-pg-xr-note";
+          noteEl.textContent = "ℹ " + pgNote;
+          scrollBox.appendChild(noteEl);
+        }
+      } else if (target.isPanel) {
+        const nested = Schema.isPanelNested && Schema.isPanelNested(survey, target);
+        const noteText = nested
+          ? Schema.getXrNestedPanelWarning && Schema.getXrNestedPanelWarning()
+          : Schema.getXrPanelNote && Schema.getXrPanelNote();
+        if (noteText) {
+          const noteEl = document.createElement("div");
+          noteEl.className = "sjs-ed-pg-xr-note" + (nested ? " is-warn" : "");
+          noteEl.textContent = (nested ? "⚠ " : "ℹ ") + noteText;
+          scrollBox.appendChild(noteEl);
+        }
+      }
+    }
     const groups = Schema.getEditableProperties(target, showAdv);
     const q = propSearch.trim().toLowerCase();
 
@@ -1009,6 +1031,7 @@
     rootEl = el;
     State.on("selection:changed", render);
     State.on("survey:reloaded", render);
+    State.on("mode:changed", render);
     State.on("survey:changed", function (info) {
       if (info && info.source === "typing") return;
       if (info && info.source === "debounced" && rootEl && rootEl.contains(document.activeElement)) return;

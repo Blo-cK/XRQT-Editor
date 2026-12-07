@@ -10,6 +10,92 @@
   const Icons = SurveyEditor.Icons;
 
   let activeBackdrop = null;
+  let activePopover = null;
+  let activePopoverAnchor = null;
+  let popoverDocHandlers = null;
+
+  function closePopover() {
+    if (popoverDocHandlers) {
+      document.removeEventListener("mousedown", popoverDocHandlers.onDocMouseDown, true);
+      document.removeEventListener("keydown", popoverDocHandlers.onKeyDown);
+      window.removeEventListener("resize", popoverDocHandlers.onResize);
+      popoverDocHandlers = null;
+    }
+    if (activePopover && activePopover.parentNode) {
+      activePopover.parentNode.removeChild(activePopover);
+    }
+    activePopover = null;
+    activePopoverAnchor = null;
+  }
+
+  function openXrLayoutInfoPopover(anchorEl) {
+    if (!anchorEl) return;
+    if (activePopover && activePopoverAnchor === anchorEl) {
+      closePopover();
+      return;
+    }
+    closePopover();
+
+    const pop = document.createElement("div");
+    pop.className = "sjs-ed-xr-popover";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "XRQT Unity Interpretation: Pages and Panels");
+    pop.innerHTML =
+      '<div class="sjs-ed-xr-popover-head">' +
+      '<span class="sjs-ed-xr-popover-title">XRQT Unity Interpretation</span>' +
+      '<button type="button" class="sjs-ed-icon-btn sjs-ed-xr-popover-close" title="Close">' +
+      Icons.ui("close") +
+      "</button></div>" +
+      '<ul class="sjs-ed-xr-popover-list">' +
+      "<li><strong>Pages</strong> are interpreted as logical groups; the page title can optionally be displayed in Unity. Elements placed directly on a page appear one at a time.</li>" +
+      "<li><strong>Panels</strong> are interpreted as a single screen — use a Panel to display multiple elements together on one screen in Unity.</li>" +
+      "<li><strong>Nesting limit:</strong> Only <strong>1 panel level deep</strong> is supported; nested panels are flattened into the outer panel in Unity.</li>" +
+      "</ul>";
+
+    pop.style.visibility = "hidden";
+    document.body.appendChild(pop);
+
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const margin = 12;
+    let top = anchorRect.bottom + 6;
+    if (top + popRect.height > window.innerHeight - margin && anchorRect.top - popRect.height - 6 >= margin) {
+      top = anchorRect.top - popRect.height - 6;
+    }
+    let left = anchorRect.left;
+    if (left + popRect.width > window.innerWidth - margin) {
+      left = window.innerWidth - popRect.width - margin;
+    }
+    if (left < margin) left = margin;
+
+    pop.style.top = Math.round(top) + "px";
+    pop.style.left = Math.round(left) + "px";
+    pop.style.visibility = "";
+
+    activePopover = pop;
+    activePopoverAnchor = anchorEl;
+
+    pop.querySelector(".sjs-ed-xr-popover-close").addEventListener("click", closePopover);
+
+    const onDocMouseDown = function (ev) {
+      if (pop.contains(ev.target) || anchorEl.contains(ev.target)) return;
+      closePopover();
+    };
+    const onKeyDown = function (ev) {
+      if (ev.key === "Escape") closePopover();
+    };
+    const onResize = function () {
+      closePopover();
+    };
+    document.addEventListener("mousedown", onDocMouseDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
+    popoverDocHandlers = {
+      onDocMouseDown: onDocMouseDown,
+      onKeyDown: onKeyDown,
+      onResize: onResize
+    };
+  }
 
   function closeModal() {
     if (activeBackdrop && activeBackdrop.parentNode) {
@@ -595,6 +681,8 @@
   SurveyEditor.Modals = {
     openModal: openModal,
     closeModal: closeModal,
+    openXrLayoutInfoPopover: openXrLayoutInfoPopover,
+    closePopover: closePopover,
     openExpressionBuilder: openExpressionBuilder,
     openFastEntryModal: openFastEntryModal,
     openNewSurveyModal: openNewSurveyModal,

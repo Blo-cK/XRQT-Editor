@@ -417,18 +417,116 @@ html, body {
   background: #fef3c7;
   border-color: #f59e0b;
   color: #92400e;
+  border-radius: 6px;
+  line-height: 1.35;
 }
 
 .sjs-ed-badge.xr-info {
   background: #fff7ed;
   border-color: #fb923c;
   color: #9a3412;
+  border-radius: 6px;
+  line-height: 1.35;
 }
 
 .sjs-ed-badge.xr-note {
   background: #eff6ff;
   border-color: #60a5fa;
   color: #1d4ed8;
+  border-radius: 6px;
+  line-height: 1.35;
+}
+
+.sjs-ed-outline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sjs-ed-xr-info-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--ed-border-strong);
+  background: var(--ed-surface);
+  color: var(--ed-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-style: italic;
+  font-family: Georgia, serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  line-height: 1;
+}
+
+.sjs-ed-xr-info-btn:hover {
+  border-color: var(--ed-accent);
+  color: var(--ed-accent-hover);
+  background: var(--ed-accent-soft);
+}
+
+.sjs-ed-xr-popover {
+  position: fixed;
+  z-index: 1200;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  background: var(--ed-surface);
+  border: 1px solid var(--ed-border-strong);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--ed-text);
+}
+
+.sjs-ed-xr-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.sjs-ed-xr-popover-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ed-text);
+}
+
+.sjs-ed-xr-popover-list {
+  margin: 0;
+  padding-left: 16px;
+  line-height: 1.48;
+  color: var(--ed-text-muted);
+}
+
+.sjs-ed-xr-popover-list strong {
+  color: var(--ed-text);
+}
+
+.sjs-ed-xr-popover-list li + li {
+  margin-top: 4px;
+}
+
+.sjs-ed-pg-xr-note {
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.sjs-ed-pg-xr-note.is-warn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
 }
 
 .sjs-ed-tree-warn {
@@ -3282,6 +3380,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     elementNotes: {
       boolean: "XRQT: represented as a radio button group with prefilled answers"
     },
+    pageNote: "XRQT: In Unity, pages are interpreted as logical groups (the page title can optionally be displayed). Elements placed directly on a page are shown one at a time — wrap elements in a Panel to display them together on one screen.",
+    panelNote: "XRQT: In Unity, a panel is interpreted as a single screen displaying all contained elements together. Only 1 panel level deep is supported.",
+    nestedPanelWarning: "XRQT: Only 1 panel level deep is supported — nested panels are interpreted by flattening them into the outer panel in Unity.",
     phase4ElementTypes: ["text", "comment"],
     defaultQuestionType: "rating",
     supportedTabs: ["designer", "preview", "logic", "json", "translation"]
@@ -3297,6 +3398,30 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   function getXrElementNote(type) {
     return (XRTOOLKIT_CONFIG.elementNotes && XRTOOLKIT_CONFIG.elementNotes[type]) || null;
+  }
+
+  function getXrPageNote() {
+    return XRTOOLKIT_CONFIG.pageNote || null;
+  }
+
+  function getXrPanelNote() {
+    return XRTOOLKIT_CONFIG.panelNote || null;
+  }
+
+  function getXrNestedPanelWarning() {
+    return XRTOOLKIT_CONFIG.nestedPanelWarning || null;
+  }
+
+  function isPanelNested(survey, element) {
+    if (!survey || !element || !element.isPanel) return false;
+    let cur = element;
+    while (cur) {
+      const parentInfo = getParentContainer(survey, cur);
+      if (!parentInfo) return false;
+      if (parentInfo.ownerType === "panel") return true;
+      cur = parentInfo.owner;
+    }
+    return false;
   }
 
   function isElementSupportedInMode(type, editorMode) {
@@ -4342,6 +4467,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     isElementPhase4InXr: isElementPhase4InXr,
     getXrMappedType: getXrMappedType,
     getXrElementNote: getXrElementNote,
+    getXrPageNote: getXrPageNote,
+    getXrPanelNote: getXrPanelNote,
+    getXrNestedPanelWarning: getXrNestedPanelWarning,
+    isPanelNested: isPanelNested,
     isTabSupportedInMode: isTabSupportedInMode,
     getConvertibleTypesForMode: getConvertibleTypesForMode,
     findUnsupportedXrElements: findUnsupportedXrElements,
@@ -5081,6 +5210,92 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   const Icons = SurveyEditor.Icons;
 
   let activeBackdrop = null;
+  let activePopover = null;
+  let activePopoverAnchor = null;
+  let popoverDocHandlers = null;
+
+  function closePopover() {
+    if (popoverDocHandlers) {
+      document.removeEventListener("mousedown", popoverDocHandlers.onDocMouseDown, true);
+      document.removeEventListener("keydown", popoverDocHandlers.onKeyDown);
+      window.removeEventListener("resize", popoverDocHandlers.onResize);
+      popoverDocHandlers = null;
+    }
+    if (activePopover && activePopover.parentNode) {
+      activePopover.parentNode.removeChild(activePopover);
+    }
+    activePopover = null;
+    activePopoverAnchor = null;
+  }
+
+  function openXrLayoutInfoPopover(anchorEl) {
+    if (!anchorEl) return;
+    if (activePopover && activePopoverAnchor === anchorEl) {
+      closePopover();
+      return;
+    }
+    closePopover();
+
+    const pop = document.createElement("div");
+    pop.className = "sjs-ed-xr-popover";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "XRQT Unity Interpretation: Pages and Panels");
+    pop.innerHTML =
+      '<div class="sjs-ed-xr-popover-head">' +
+      '<span class="sjs-ed-xr-popover-title">XRQT Unity Interpretation</span>' +
+      '<button type="button" class="sjs-ed-icon-btn sjs-ed-xr-popover-close" title="Close">' +
+      Icons.ui("close") +
+      "</button></div>" +
+      '<ul class="sjs-ed-xr-popover-list">' +
+      "<li><strong>Pages</strong> are interpreted as logical groups; the page title can optionally be displayed in Unity. Elements placed directly on a page appear one at a time.</li>" +
+      "<li><strong>Panels</strong> are interpreted as a single screen — use a Panel to display multiple elements together on one screen in Unity.</li>" +
+      "<li><strong>Nesting limit:</strong> Only <strong>1 panel level deep</strong> is supported; nested panels are flattened into the outer panel in Unity.</li>" +
+      "</ul>";
+
+    pop.style.visibility = "hidden";
+    document.body.appendChild(pop);
+
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const margin = 12;
+    let top = anchorRect.bottom + 6;
+    if (top + popRect.height > window.innerHeight - margin && anchorRect.top - popRect.height - 6 >= margin) {
+      top = anchorRect.top - popRect.height - 6;
+    }
+    let left = anchorRect.left;
+    if (left + popRect.width > window.innerWidth - margin) {
+      left = window.innerWidth - popRect.width - margin;
+    }
+    if (left < margin) left = margin;
+
+    pop.style.top = Math.round(top) + "px";
+    pop.style.left = Math.round(left) + "px";
+    pop.style.visibility = "";
+
+    activePopover = pop;
+    activePopoverAnchor = anchorEl;
+
+    pop.querySelector(".sjs-ed-xr-popover-close").addEventListener("click", closePopover);
+
+    const onDocMouseDown = function (ev) {
+      if (pop.contains(ev.target) || anchorEl.contains(ev.target)) return;
+      closePopover();
+    };
+    const onKeyDown = function (ev) {
+      if (ev.key === "Escape") closePopover();
+    };
+    const onResize = function () {
+      closePopover();
+    };
+    document.addEventListener("mousedown", onDocMouseDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
+    popoverDocHandlers = {
+      onDocMouseDown: onDocMouseDown,
+      onKeyDown: onKeyDown,
+      onResize: onResize
+    };
+  }
 
   function closeModal() {
     if (activeBackdrop && activeBackdrop.parentNode) {
@@ -5666,6 +5881,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   SurveyEditor.Modals = {
     openModal: openModal,
     closeModal: closeModal,
+    openXrLayoutInfoPopover: openXrLayoutInfoPopover,
+    closePopover: closePopover,
     openExpressionBuilder: openExpressionBuilder,
     openFastEntryModal: openFastEntryModal,
     openNewSurveyModal: openNewSurveyModal,
@@ -5733,12 +5950,19 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   function renderOutlineTree(survey) {
     const selectedDesc = State.getSelectedDescriptor();
     const currentPageName = State.getCurrentPageName();
+    const editorMode = State.getEditorMode();
     let html = '<div class="sjs-ed-outline-section">';
     html += '<div class="sjs-ed-outline-header">';
     html += '<button type="button" class="sjs-ed-outline-toggle" title="Toggle Survey Outline">';
     html += Icons.ui(outlineCollapsed ? "chevronRight" : "chevronDown") + "<span>Survey Structure</span>";
     html += "</button>";
+    html += '<div class="sjs-ed-outline-actions">';
+    if (editorMode === "xrtoolkit") {
+      html +=
+        '<button type="button" class="sjs-ed-xr-info-btn sjs-ed-outline-xr-info" title="How XRQT Unity interprets Pages & Panels" aria-label="How XRQT Unity interprets Pages and Panels">i</button>';
+    }
     html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-outline-add-page" title="Add New Page">' + Icons.ui("plus") + " Page</button>";
+    html += "</div>";
     html += "</div>";
 
     if (!outlineCollapsed) {
@@ -5770,12 +5994,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           (pIdx + 1) +
           "</span></div>";
 
-        function renderChildNodes(elements, depth) {
+        function renderChildNodes(elements, depth, inPanel) {
           const mode = State.getEditorMode();
           (elements || []).forEach(function (el) {
             const type = el.getType ? el.getType() : "text";
             const mappedTarget = mode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
-            const isUnsupported = !Schema.isElementSupportedInMode(type, mode) && !mappedTarget;
+            const isNestedPanel = mode === "xrtoolkit" && Boolean(el.isPanel) && Boolean(inPanel);
+            const isUnsupported = (!Schema.isElementSupportedInMode(type, mode) && !mappedTarget) || isNestedPanel;
             const isSel =
               selectedDesc &&
               ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
@@ -5795,6 +6020,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
               '</span>' +
               (mappedTarget
                 ? '<span class="sjs-ed-tree-info" title="XRQT: interpreted as ' + Schema.escapeHtml(mappedTarget) + '">ℹ</span>'
+                : isNestedPanel
+                ? '<span class="sjs-ed-tree-warn" title="' + Schema.escapeHtml(Schema.getXrNestedPanelWarning ? Schema.getXrNestedPanelWarning() : "Nested panel") + '">⚠</span>'
                 : isUnsupported
                 ? '<span class="sjs-ed-tree-warn" title="Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ')">⚠</span>'
                 : "") +
@@ -5803,13 +6030,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
               "</span></div>";
 
             if (el.isPanel && el.elements) {
-              renderChildNodes(el.elements, depth + 1);
+              renderChildNodes(el.elements, depth + 1, true);
             } else if (type === "paneldynamic" && el.templateElements) {
-              renderChildNodes(el.templateElements, depth + 1);
+              renderChildNodes(el.templateElements, depth + 1, Boolean(inPanel));
             }
           });
         }
-        renderChildNodes(page.elements || [], 1);
+        renderChildNodes(page.elements || [], 1, false);
       });
       html += "</div>";
     }
@@ -5856,11 +6083,15 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       }
       html += '<div class="sjs-ed-tb-grid">';
       matches.forEach(function (it) {
+        const xrPanelHint =
+          editorMode === "xrtoolkit" && it.type === "panel"
+            ? " — XRQT: Displays elements together on one screen in Unity (max. 1 panel level deep)"
+            : "";
         html +=
           '<button type="button" class="sjs-ed-tb-item" draggable="true" data-tb-type="' +
           Schema.escapeHtml(it.id) +
           '" title="' +
-          Schema.escapeHtml(it.label + " (" + it.type + (it.preset ? ", " + Object.keys(it.preset).map(function (k) { return k + ": " + it.preset[k]; }).join(", ") : "") + ")") +
+          Schema.escapeHtml(it.label + " (" + it.type + (it.preset ? ", " + Object.keys(it.preset).map(function (k) { return k + ": " + it.preset[k]; }).join(", ") : "") + ")" + xrPanelHint) +
           '">' +
           Icons.forType(it.type) +
           '<span class="sjs-ed-tb-label">' +
@@ -5938,6 +6169,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         State.setCurrentPageName(newPage.name);
         State.selectTarget({ kind: "page", name: newPage.name });
         State.commitChange("Add Page");
+      });
+    }
+
+    const outlineInfoBtn = rootEl.querySelector(".sjs-ed-outline-xr-info");
+    if (outlineInfoBtn) {
+      outlineInfoBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        SurveyEditor.Modals.openXrLayoutInfoPopover(outlineInfoBtn);
       });
     }
 
@@ -6595,7 +6834,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     return html;
   }
 
-  function renderStatusBadges(el) {
+  function renderStatusBadges(el, containerKind) {
     const badges = [];
     const type = el.getType ? el.getType() : "text";
     const editorMode = State.getEditorMode();
@@ -6607,6 +6846,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         ? "⚠ Phase 4 / No VR-UI yet (" + Schema.escapeHtml(type) + ")"
         : "⚠ Unsupported in XRToolkit (" + Schema.escapeHtml(type) + ")";
       badges.push('<span class="sjs-ed-badge xr-warn">' + xrMsg + "</span>");
+    } else if (editorMode === "xrtoolkit" && el.isPanel && containerKind === "panel" && Schema.getXrNestedPanelWarning) {
+      const nestedWarn = Schema.getXrNestedPanelWarning();
+      if (nestedWarn) {
+        badges.push('<span class="sjs-ed-badge xr-warn">⚠ ' + Schema.escapeHtml(nestedWarn) + "</span>");
+      }
     } else if (editorMode === "xrtoolkit" && Schema.getXrElementNote) {
       const xrNote = Schema.getXrElementNote(type);
       if (xrNote) {
@@ -6628,7 +6872,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const editorMode = State.getEditorMode();
     const mappedXrTarget = editorMode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
     const isMappedXr = Boolean(mappedXrTarget);
-    const isUnsupportedXr = !Schema.isElementSupportedInMode(type, editorMode) && !isMappedXr;
+    const isNestedXrPanel = editorMode === "xrtoolkit" && Boolean(el.isPanel) && containerKind === "panel";
+    const isUnsupportedXr = (!Schema.isElementSupportedInMode(type, editorMode) && !isMappedXr) || isNestedXrPanel;
     const selectedDesc = State.getSelectedDescriptor();
     const isSelected =
       selectedDesc &&
@@ -6717,11 +6962,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += "</div>";
     }
 
-    html += renderStatusBadges(el);
+    html += renderStatusBadges(el, containerKind);
 
     if (el.isPanel) {
+      const panelEmptyText = isNestedXrPanel
+        ? "Nested panel — flattened into outer panel in Unity"
+        : "Drop elements into Panel or click Add";
       html += '<div class="sjs-ed-nested-zone">';
-      html += renderElementsDropzone(el.elements || [], "panel", el.name, "Drop elements into Panel or click Add");
+      html += renderElementsDropzone(el.elements || [], "panel", el.name, panelEmptyText);
       html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-add-inner" data-inner-kind="panel" data-inner-name="' + Schema.escapeHtml(el.name) + '">' + Icons.ui("plus") + " Add Question to Panel</button>";
       html += "</div>";
     } else if (type === "paneldynamic") {
@@ -6808,6 +7056,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const pages = survey.pages || [];
     const currentPageName = State.getCurrentPageName();
     const selectedDesc = State.getSelectedDescriptor();
+    const editorMode = State.getEditorMode();
 
     let html = '<div class="sjs-ed-designer-toolbar">';
     html += '<div class="sjs-ed-page-pills">';
@@ -6826,6 +7075,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         "</span></button>";
     });
     html += '<button type="button" class="sjs-ed-page-pill add-page" title="Add New Page">' + Icons.ui("plus") + " Add Page</button>";
+    if (editorMode === "xrtoolkit") {
+      html +=
+        '<button type="button" class="sjs-ed-xr-info-btn sjs-ed-xr-layout-info-btn" title="How XRQT Unity interprets Pages & Panels" aria-label="How XRQT Unity interprets Pages and Panels">i</button>';
+    }
     html += "</div>";
 
     html += '<div class="sjs-ed-view-mode">';
@@ -6836,7 +7089,6 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
     html += '<div class="sjs-ed-canvas-scroll">';
 
-    const editorMode = State.getEditorMode();
     if (editorMode === "xrtoolkit") {
       const unsupported = Schema.findUnsupportedXrElements(survey);
       if (unsupported.length > 0) {
@@ -6912,7 +7164,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       } else {
         html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
       }
-      html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-panel" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Panel</button>";
+      const addPanelTitle =
+        editorMode === "xrtoolkit"
+          ? ' title="Group elements to display together on one screen in Unity (max. 1 panel level deep)"'
+          : "";
+      html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-panel" data-page-name="' + Schema.escapeHtml(page.name) + '"' + addPanelTitle + ">" + Icons.ui("plus") + " Add Panel</button>";
       html += "</div>";
       html += "</div>";
     });
@@ -6990,6 +7246,12 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     rootEl.querySelectorAll(".sjs-ed-xr-switch-all").forEach(function (btn) {
       btn.addEventListener("click", function () {
         State.setEditorMode("all");
+      });
+    });
+    rootEl.querySelectorAll(".sjs-ed-xr-layout-info-btn").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        Modals.openXrLayoutInfoPopover(btn);
       });
     });
 
@@ -8621,6 +8883,28 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     // Categories
     const scrollBox = document.createElement("div");
     scrollBox.className = "sjs-ed-pg-scroll";
+    if (State.getEditorMode() === "xrtoolkit") {
+      if (typeName === "page" && Schema.getXrPageNote) {
+        const pgNote = Schema.getXrPageNote();
+        if (pgNote) {
+          const noteEl = document.createElement("div");
+          noteEl.className = "sjs-ed-pg-xr-note";
+          noteEl.textContent = "ℹ " + pgNote;
+          scrollBox.appendChild(noteEl);
+        }
+      } else if (target.isPanel) {
+        const nested = Schema.isPanelNested && Schema.isPanelNested(survey, target);
+        const noteText = nested
+          ? Schema.getXrNestedPanelWarning && Schema.getXrNestedPanelWarning()
+          : Schema.getXrPanelNote && Schema.getXrPanelNote();
+        if (noteText) {
+          const noteEl = document.createElement("div");
+          noteEl.className = "sjs-ed-pg-xr-note" + (nested ? " is-warn" : "");
+          noteEl.textContent = (nested ? "⚠ " : "ℹ ") + noteText;
+          scrollBox.appendChild(noteEl);
+        }
+      }
+    }
     const groups = Schema.getEditableProperties(target, showAdv);
     const q = propSearch.trim().toLowerCase();
 
@@ -8671,6 +8955,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     rootEl = el;
     State.on("selection:changed", render);
     State.on("survey:reloaded", render);
+    State.on("mode:changed", render);
     State.on("survey:changed", function (info) {
       if (info && info.source === "typing") return;
       if (info && info.source === "debounced" && rootEl && rootEl.contains(document.activeElement)) return;

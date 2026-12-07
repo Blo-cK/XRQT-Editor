@@ -58,12 +58,19 @@
   function renderOutlineTree(survey) {
     const selectedDesc = State.getSelectedDescriptor();
     const currentPageName = State.getCurrentPageName();
+    const editorMode = State.getEditorMode();
     let html = '<div class="sjs-ed-outline-section">';
     html += '<div class="sjs-ed-outline-header">';
     html += '<button type="button" class="sjs-ed-outline-toggle" title="Toggle Survey Outline">';
     html += Icons.ui(outlineCollapsed ? "chevronRight" : "chevronDown") + "<span>Survey Structure</span>";
     html += "</button>";
+    html += '<div class="sjs-ed-outline-actions">';
+    if (editorMode === "xrtoolkit") {
+      html +=
+        '<button type="button" class="sjs-ed-xr-info-btn sjs-ed-outline-xr-info" title="How XRQT Unity interprets Pages & Panels" aria-label="How XRQT Unity interprets Pages and Panels">i</button>';
+    }
     html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-outline-add-page" title="Add New Page">' + Icons.ui("plus") + " Page</button>";
+    html += "</div>";
     html += "</div>";
 
     if (!outlineCollapsed) {
@@ -95,12 +102,13 @@
           (pIdx + 1) +
           "</span></div>";
 
-        function renderChildNodes(elements, depth) {
+        function renderChildNodes(elements, depth, inPanel) {
           const mode = State.getEditorMode();
           (elements || []).forEach(function (el) {
             const type = el.getType ? el.getType() : "text";
             const mappedTarget = mode === "xrtoolkit" && Schema.getXrMappedType ? Schema.getXrMappedType(type) : null;
-            const isUnsupported = !Schema.isElementSupportedInMode(type, mode) && !mappedTarget;
+            const isNestedPanel = mode === "xrtoolkit" && Boolean(el.isPanel) && Boolean(inPanel);
+            const isUnsupported = (!Schema.isElementSupportedInMode(type, mode) && !mappedTarget) || isNestedPanel;
             const isSel =
               selectedDesc &&
               ((selectedDesc.kind === "element" && selectedDesc.name === el.name) ||
@@ -120,6 +128,8 @@
               '</span>' +
               (mappedTarget
                 ? '<span class="sjs-ed-tree-info" title="XRQT: interpreted as ' + Schema.escapeHtml(mappedTarget) + '">ℹ</span>'
+                : isNestedPanel
+                ? '<span class="sjs-ed-tree-warn" title="' + Schema.escapeHtml(Schema.getXrNestedPanelWarning ? Schema.getXrNestedPanelWarning() : "Nested panel") + '">⚠</span>'
                 : isUnsupported
                 ? '<span class="sjs-ed-tree-warn" title="Unsupported in XRToolkit (' + Schema.escapeHtml(type) + ')">⚠</span>'
                 : "") +
@@ -128,13 +138,13 @@
               "</span></div>";
 
             if (el.isPanel && el.elements) {
-              renderChildNodes(el.elements, depth + 1);
+              renderChildNodes(el.elements, depth + 1, true);
             } else if (type === "paneldynamic" && el.templateElements) {
-              renderChildNodes(el.templateElements, depth + 1);
+              renderChildNodes(el.templateElements, depth + 1, Boolean(inPanel));
             }
           });
         }
-        renderChildNodes(page.elements || [], 1);
+        renderChildNodes(page.elements || [], 1, false);
       });
       html += "</div>";
     }
@@ -181,11 +191,15 @@
       }
       html += '<div class="sjs-ed-tb-grid">';
       matches.forEach(function (it) {
+        const xrPanelHint =
+          editorMode === "xrtoolkit" && it.type === "panel"
+            ? " — XRQT: Displays elements together on one screen in Unity (max. 1 panel level deep)"
+            : "";
         html +=
           '<button type="button" class="sjs-ed-tb-item" draggable="true" data-tb-type="' +
           Schema.escapeHtml(it.id) +
           '" title="' +
-          Schema.escapeHtml(it.label + " (" + it.type + (it.preset ? ", " + Object.keys(it.preset).map(function (k) { return k + ": " + it.preset[k]; }).join(", ") : "") + ")") +
+          Schema.escapeHtml(it.label + " (" + it.type + (it.preset ? ", " + Object.keys(it.preset).map(function (k) { return k + ": " + it.preset[k]; }).join(", ") : "") + ")" + xrPanelHint) +
           '">' +
           Icons.forType(it.type) +
           '<span class="sjs-ed-tb-label">' +
@@ -263,6 +277,14 @@
         State.setCurrentPageName(newPage.name);
         State.selectTarget({ kind: "page", name: newPage.name });
         State.commitChange("Add Page");
+      });
+    }
+
+    const outlineInfoBtn = rootEl.querySelector(".sjs-ed-outline-xr-info");
+    if (outlineInfoBtn) {
+      outlineInfoBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        SurveyEditor.Modals.openXrLayoutInfoPopover(outlineInfoBtn);
       });
     }
 
