@@ -327,6 +327,50 @@ html, body {
   color: #92400e;
 }
 
+/* XRToolkit mode: compact list of set-but-ignored properties at the bottom of the property grid */
+.sjs-ed-pg-xr-ignored {
+  margin-top: 6px;
+  border-top: 1px dashed var(--ed-warn);
+}
+
+.sjs-ed-pg-xr-ignored-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sjs-ed-pg-xr-ignored-head .sjs-ed-pg-cat-btn {
+  flex: 1;
+  color: var(--ed-warn);
+}
+
+.sjs-ed-pg-xr-ignored-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 6px;
+}
+
+.sjs-ed-pg-xr-ignored-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--ed-warn-soft);
+  font-size: 11px;
+}
+
+.sjs-ed-pg-xr-ignored-val {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ed-text-muted);
+  font-family: var(--ed-mono);
+}
+
 .sjs-ed-tree-warn {
   color: #d97706;
   font-size: 11px;
@@ -2000,6 +2044,31 @@ th:hover .sjs-ed-mdcol-del,
 .sjs-ed-prop-title {
   font-size: 12px;
   font-weight: 600;
+}
+.sjs-ed-prop-title[title] {
+  cursor: help;
+}
+/* (i) badge next to a property name: hover / focus shows its short explanation (native tooltip) */
+.sjs-ed-prop-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid var(--ed-border-strong);
+  color: var(--ed-text-muted);
+  font: italic 700 9px/1 Georgia, "Times New Roman", serif;
+  cursor: help;
+  align-self: center;
+  flex-shrink: 0;
+}
+.sjs-ed-prop-info:hover,
+.sjs-ed-prop-info:focus {
+  border-color: var(--ed-blue);
+  color: var(--ed-blue);
+  background: var(--ed-blue-soft);
+  outline: none;
 }
 
 .sjs-ed-prop-key {

@@ -70,9 +70,9 @@
       if (tType === "setvaluetrigger") summary = "Set " + (tr.setToName || "?") + " = " + JSON.stringify(tr.setValue);
       else if (tType === "copyvaluetrigger") summary = "Copy " + (tr.fromName || "?") + " → " + (tr.setToName || "?");
       else if (tType === "skiptrigger") summary = "Skip to " + (tr.gotoName || "?");
-      else if (tType === "completetrigger") summary = "Complete Survey immediately";
+      else if (tType === "completetrigger") summary = "Complete Survey (Next becomes Complete on this page)";
       else if (tType === "runexpressiontrigger") summary = "Run " + (tr.runExpression || "?") + (tr.setToName ? " → " + tr.setToName : "");
-      else if (tType === "visibletrigger") summary = "Show pages/questions";
+      else if (tType === "visibletrigger") summary = "Show pages/questions (hide again when false)";
 
       rules.push({
         sourceType: "trigger",
@@ -120,16 +120,17 @@
       html += '<label class="sjs-ed-label">THEN Action</label>';
       html += '<select class="sjs-ed-select sjs-ed-wiz-action">';
       html += '<option value="visibleIf"' + (draft.actionType === "visibleIf" ? " selected" : "") + ">Show Element / Page (visibleIf)</option>";
+      // Element-level enableIf is not evaluated by XRQT (VR shows only active questions): offered in "All" mode only.
       if (State.getEditorMode() !== "xrtoolkit") {
         html += '<option value="enableIf"' + (draft.actionType === "enableIf" ? " selected" : "") + ">Enable Element / Page (enableIf)</option>";
-        html += '<option value="requiredIf"' + (draft.actionType === "requiredIf" ? " selected" : "") + ">Make Element Required (requiredIf)</option>";
-        html += '<option value="resetValueIf"' + (draft.actionType === "resetValueIf" ? " selected" : "") + ">Reset Element Value (resetValueIf)</option>";
-        html += '<option value="setvaluetrigger"' + (draft.actionType === "setvaluetrigger" ? " selected" : "") + ">Trigger: Set Question Value</option>";
-        html += '<option value="copyvaluetrigger"' + (draft.actionType === "copyvaluetrigger" ? " selected" : "") + ">Trigger: Copy Value From Question</option>";
-        html += '<option value="skiptrigger"' + (draft.actionType === "skiptrigger" ? " selected" : "") + ">Trigger: Skip To Question</option>";
-        html += '<option value="completetrigger"' + (draft.actionType === "completetrigger" ? " selected" : "") + ">Trigger: Complete Survey</option>";
-        html += '<option value="runexpressiontrigger"' + (draft.actionType === "runexpressiontrigger" ? " selected" : "") + ">Trigger: Run Expression</option>";
       }
+      html += '<option value="requiredIf"' + (draft.actionType === "requiredIf" ? " selected" : "") + ">Make Element Required (requiredIf)</option>";
+      html += '<option value="resetValueIf"' + (draft.actionType === "resetValueIf" ? " selected" : "") + ">Reset Element Value (resetValueIf)</option>";
+      html += '<option value="setvaluetrigger"' + (draft.actionType === "setvaluetrigger" ? " selected" : "") + ">Trigger: Set Question Value</option>";
+      html += '<option value="copyvaluetrigger"' + (draft.actionType === "copyvaluetrigger" ? " selected" : "") + ">Trigger: Copy Value From Question</option>";
+      html += '<option value="skiptrigger"' + (draft.actionType === "skiptrigger" ? " selected" : "") + ">Trigger: Skip To Question</option>";
+      html += '<option value="completetrigger"' + (draft.actionType === "completetrigger" ? " selected" : "") + ">Trigger: Complete Survey</option>";
+      html += '<option value="runexpressiontrigger"' + (draft.actionType === "runexpressiontrigger" ? " selected" : "") + ">Trigger: Run Expression</option>";
       html += "</select></div>";
 
       if (draft.actionType !== "completetrigger") {
@@ -246,6 +247,7 @@
   }
 
   function renderRulesView(survey) {
+    const isXrMode = State.getEditorMode() === "xrtoolkit";
     const rules = collectAllRules(survey).filter(function (r) {
       if (!filterText) return true;
       const q = filterText.toLowerCase();
@@ -272,6 +274,9 @@
         html += '<div class="sjs-ed-rule-top">';
         html += '<span class="sjs-ed-badge logic">' + Schema.escapeHtml(r.propName) + "</span>";
         html += '<strong class="sjs-ed-rule-action">' + Schema.escapeHtml(r.actionLabel) + "</strong>";
+        if (isXrMode && r.propName === "enableIf") {
+          html += '<span class="sjs-ed-badge xr-warn" title="XRQT shows only active questions; element-level enableIf is not evaluated in Unity">⚠ Ignored in XRToolkit</span>';
+        }
         if (r.extra) html += '<span class="sjs-ed-badge">' + Schema.escapeHtml(r.extra) + "</span>";
         html += '<div class="sjs-ed-adorners">';
         html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-rule-edit">' + Icons.ui("wand") + " Edit</button>";
@@ -433,6 +438,10 @@
 
         if (tType === "setvaluetrigger" || tType === "copyvaluetrigger" || tType === "runexpressiontrigger") {
           html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">setToName</label><select class="sjs-ed-select sjs-ed-trig-prop" data-tp="setToName"><option value="">-- Select --</option>';
+          // setToName may name a survey variable instead of a question (e.g. runexpression results).
+          if (tr.setToName && !questions.some(function (q) { return q.name === tr.setToName; })) {
+            html += '<option value="' + Schema.escapeHtml(tr.setToName) + '" selected>' + Schema.escapeHtml(tr.setToName) + " (variable)</option>";
+          }
           questions.forEach(function (q) {
             html += '<option value="' + Schema.escapeHtml(q.name) + '"' + (tr.setToName === q.name ? " selected" : "") + ">" + Schema.escapeHtml(q.name) + "</option>";
           });
@@ -555,18 +564,11 @@
     const survey = State.getSurvey();
     const diagCount = Schema.validateAllExpressions(survey).length;
 
-    const isXrMode = State.getEditorMode() === "xrtoolkit";
-    if (isXrMode && (subView === "calculated" || subView === "triggers")) {
-      subView = "rules";
-    }
-
     let html = '<div class="sjs-ed-subtoolbar">';
     html += '<div class="sjs-ed-pill-group">';
     html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "rules" ? "active" : "") + '" data-lview="rules">Conditional Rules</button>';
-    if (!isXrMode) {
-      html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "calculated" ? "active" : "") + '" data-lview="calculated">Calculated Values (' + (survey.calculatedValues ? survey.calculatedValues.length : 0) + ")</button>";
-      html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "triggers" ? "active" : "") + '" data-lview="triggers">Triggers (' + (survey.triggers ? survey.triggers.length : 0) + ")</button>";
-    }
+    html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "calculated" ? "active" : "") + '" data-lview="calculated">Calculated Values (' + (survey.calculatedValues ? survey.calculatedValues.length : 0) + ")</button>";
+    html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "triggers" ? "active" : "") + '" data-lview="triggers">Triggers (' + (survey.triggers ? survey.triggers.length : 0) + ")</button>";
     html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "diagnostics" ? "active" : "") + '" data-lview="diagnostics">Diagnostics' + (diagCount > 0 ? ' <span class="sjs-ed-count-err">' + diagCount + "</span>" : "") + "</button>";
     html += "</div>";
 

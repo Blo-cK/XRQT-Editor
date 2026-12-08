@@ -14,7 +14,10 @@
 
   let rootEl = null;
   let propSearch = "";
-  const collapsedCategories = new Set(["Navigation & Quiz", "Timer & Progress", "Completion", "Advanced"]);
+  const collapsedCategoriesAll = new Set(["Navigation & Quiz", "Timer & Progress", "Completion", "Advanced"]);
+  // XRToolkit mode shows only supported properties, so every category starts expanded.
+  const collapsedCategoriesXr = new Set();
+  let ignoredSectionOpen = false;
 
   function getPropertyValue(obj, prop) {
     if (prop.isLocalizable) {
@@ -49,7 +52,8 @@
     }
   }
 
-  function resetProperty(obj, prop) {
+  // Restores the SurveyJS default without committing (callers commit once).
+  function clearPropertyValue(obj, prop) {
     if (prop.name === "name") return;
     if (prop.isLocalizable) {
       const locStr = Schema.getLocalizableString(obj, prop);
@@ -57,10 +61,13 @@
     } else if (typeof obj.resetPropertyValue === "function") {
       obj.resetPropertyValue(prop.name);
     } else {
-      const def = typeof prop.getDefaultValue === "function" ? prop.getDefaultValue(obj) : prop.defaultValue;
-      setPropertyValue(obj, prop, def, "immediate");
-      return;
+      obj[prop.name] = typeof prop.getDefaultValue === "function" ? prop.getDefaultValue(obj) : prop.defaultValue;
     }
+  }
+
+  function resetProperty(obj, prop) {
+    if (prop.name === "name") return;
+    clearPropertyValue(obj, prop);
     State.commitChange("Reset " + prop.name);
   }
 
@@ -868,12 +875,18 @@
     const head = document.createElement("div");
     head.className = "sjs-ed-prop-head";
     const labelText = Schema.escapeHtml(prop.name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, function (c) { return c.toUpperCase(); }));
+    const help = Schema.getPropertyHelp ? Schema.getPropertyHelp(obj, prop.name) : "";
+    const helpAttr = help ? ' title="' + Schema.escapeHtml(help) + '"' : "";
     head.innerHTML =
-      '<div class="sjs-ed-prop-labels"><span class="sjs-ed-prop-title">' +
+      '<div class="sjs-ed-prop-labels"><span class="sjs-ed-prop-title"' +
+      helpAttr +
+      ">" +
       labelText +
       '</span><code class="sjs-ed-prop-key">' +
       Schema.escapeHtml(prop.name) +
-      "</code></div>";
+      "</code>" +
+      (help ? '<span class="sjs-ed-prop-info" tabindex="0" role="img" aria-label="' + Schema.escapeHtml(help) + '"' + helpAttr + ">i</span>" : "") +
+      "</div>";
 
     if (!isDefault && prop.name !== "name") {
       const rst = document.createElement("button");
@@ -900,6 +913,8 @@
     const showAdv = State.getShowAdvancedProps();
     const typeName = target.getType ? target.getType() : "survey";
     const crumbs = buildBreadcrumb(survey, desc, target);
+    const isXrMode = State.getEditorMode() === "xrtoolkit";
+    const collapsedCategories = isXrMode ? collapsedCategoriesXr : collapsedCategoriesAll;
 
     const prevScroll = rootEl.querySelector(".sjs-ed-pg-scroll")?.scrollTop || 0;
     rootEl.innerHTML = "";
@@ -912,9 +927,13 @@
       Icons.forType(typeName) +
       "<span>Properties: " +
       Schema.escapeHtml(target.name || Schema.getTypeLabel(typeName)) +
-      '</span></div><label class="sjs-ed-mini-chk" title="Include hidden/internal SurveyJS properties"><input type="checkbox" class="sjs-ed-adv-toggle"' +
-      (showAdv ? " checked" : "") +
-      "> All</label></div>";
+      "</span></div>" +
+      (isXrMode
+        ? ""
+        : '<label class="sjs-ed-mini-chk" title="Include hidden/internal SurveyJS properties"><input type="checkbox" class="sjs-ed-adv-toggle"' +
+          (showAdv ? " checked" : "") +
+          "> All</label>") +
+      "</div>";
 
     const crumbBar = document.createElement("div");
     crumbBar.className = "sjs-ed-breadcrumbs";
@@ -941,9 +960,12 @@
     top.appendChild(searchWrap);
     rootEl.appendChild(top);
 
-    top.querySelector(".sjs-ed-adv-toggle").addEventListener("change", function (ev) {
-      State.setShowAdvancedProps(ev.target.checked);
-    });
+    const advToggle = top.querySelector(".sjs-ed-adv-toggle");
+    if (advToggle) {
+      advToggle.addEventListener("change", function (ev) {
+        State.setShowAdvancedProps(ev.target.checked);
+      });
+    }
     const searchIn = top.querySelector(".sjs-ed-pg-search");
     searchIn.addEventListener("input", function () {
       propSearch = searchIn.value;
@@ -981,7 +1003,7 @@
         }
       }
     }
-    const groups = Schema.getEditableProperties(target, showAdv);
+    const groups = Schema.getEditableProperties(target, showAdv, State.getEditorMode());
     const q = propSearch.trim().toLowerCase();
 
     groups.forEach(function (grp) {
@@ -1023,8 +1045,79 @@
       scrollBox.appendChild(sec);
     });
 
+    if (isXrMode) {
+      const ignoredSection = createXrIgnoredSection(target);
+      if (ignoredSection) scrollBox.appendChild(ignoredSection);
+    }
+
     rootEl.appendChild(scrollBox);
     scrollBox.scrollTop = prevScroll;
+  }
+
+  // "⚠ Ignored in XRToolkit (N)": properties set away from their default that the Unity runtime does not evaluate.
+  function createXrIgnoredSection(target) {
+    const ignored = Schema.getXrIgnoredProperties ? Schema.getXrIgnoredProperties(target) : [];
+    if (ignored.length === 0) return null;
+
+    const sec = document.createElement("div");
+    sec.className = "sjs-ed-pg-cat sjs-ed-pg-xr-ignored";
+
+    const head = document.createElement("div");
+    head.className = "sjs-ed-pg-xr-ignored-head";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "sjs-ed-pg-cat-btn";
+    toggle.title = "Set in the JSON, but not evaluated by the XRQT Unity runtime";
+    toggle.innerHTML =
+      Icons.ui(ignoredSectionOpen ? "chevronDown" : "chevronRight") +
+      "<span>⚠ Ignored in XRToolkit</span>" +
+      '<span class="sjs-ed-cat-count">' + ignored.length + "</span>";
+    toggle.addEventListener("click", function () {
+      ignoredSectionOpen = !ignoredSectionOpen;
+      render();
+    });
+    head.appendChild(toggle);
+
+    const resetAll = document.createElement("button");
+    resetAll.type = "button";
+    resetAll.className = "sjs-ed-btn-xs sjs-ed-pg-xr-reset-all";
+    resetAll.title = "Reset all ignored properties to their SurveyJS defaults";
+    resetAll.innerHTML = Icons.ui("reset") + " Reset all";
+    resetAll.addEventListener("click", function () {
+      ignored.forEach(function (item) {
+        clearPropertyValue(target, item.prop);
+      });
+      State.commitChange("Reset " + ignored.length + " ignored properties");
+    });
+    head.appendChild(resetAll);
+    sec.appendChild(head);
+
+    if (ignoredSectionOpen) {
+      const list = document.createElement("div");
+      list.className = "sjs-ed-pg-xr-ignored-list";
+      ignored.forEach(function (item) {
+        const row = document.createElement("div");
+        row.className = "sjs-ed-pg-xr-ignored-row";
+        row.innerHTML =
+          '<code class="sjs-ed-prop-key" title="' +
+          Schema.escapeHtml((Schema.getPropertyHelp(target, item.name) || item.label) + " (not evaluated by XRQT)") + '">' +
+          Schema.escapeHtml(item.name) + "</code>" +
+          '<span class="sjs-ed-pg-xr-ignored-val" title="' + Schema.escapeHtml(item.valueText) + '">' +
+          Schema.escapeHtml(item.valueText) + "</span>";
+        const rst = document.createElement("button");
+        rst.type = "button";
+        rst.className = "sjs-ed-icon-btn sjs-ed-prop-reset";
+        rst.title = "Reset '" + item.name + "' to default";
+        rst.innerHTML = Icons.ui("reset");
+        rst.addEventListener("click", function () {
+          resetProperty(target, item.prop);
+        });
+        row.appendChild(rst);
+        list.appendChild(row);
+      });
+      sec.appendChild(list);
+    }
+    return sec;
   }
 
   function mount(el) {

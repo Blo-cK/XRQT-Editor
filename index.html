@@ -529,6 +529,50 @@ html, body {
   color: #92400e;
 }
 
+/* XRToolkit mode: compact list of set-but-ignored properties at the bottom of the property grid */
+.sjs-ed-pg-xr-ignored {
+  margin-top: 6px;
+  border-top: 1px dashed var(--ed-warn);
+}
+
+.sjs-ed-pg-xr-ignored-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sjs-ed-pg-xr-ignored-head .sjs-ed-pg-cat-btn {
+  flex: 1;
+  color: var(--ed-warn);
+}
+
+.sjs-ed-pg-xr-ignored-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 6px;
+}
+
+.sjs-ed-pg-xr-ignored-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--ed-warn-soft);
+  font-size: 11px;
+}
+
+.sjs-ed-pg-xr-ignored-val {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ed-text-muted);
+  font-family: var(--ed-mono);
+}
+
 .sjs-ed-tree-warn {
   color: #d97706;
   font-size: 11px;
@@ -2203,6 +2247,31 @@ th:hover .sjs-ed-mdcol-del,
   font-size: 12px;
   font-weight: 600;
 }
+.sjs-ed-prop-title[title] {
+  cursor: help;
+}
+/* (i) badge next to a property name: hover / focus shows its short explanation (native tooltip) */
+.sjs-ed-prop-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid var(--ed-border-strong);
+  color: var(--ed-text-muted);
+  font: italic 700 9px/1 Georgia, "Times New Roman", serif;
+  cursor: help;
+  align-self: center;
+  flex-shrink: 0;
+}
+.sjs-ed-prop-info:hover,
+.sjs-ed-prop-info:focus {
+  border-color: var(--ed-blue);
+  color: var(--ed-blue);
+  background: var(--ed-blue-soft);
+  outline: none;
+}
 
 .sjs-ed-prop-key {
   font-family: var(--ed-mono);
@@ -3352,8 +3421,51 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     "filter"
   ];
 
+  // Properties the XRQT Unity runtime evaluates (IMPLEMENTATION_PLAN_XRQT_PROPERTIES.md, "Property-Whitelist").
+  const XR_BASE_QUESTION_PROPS = [
+    "name", "title", "description", "isRequired", "requiredIf", "requiredErrorText", "visible", "visibleIf",
+    "showNumber", "validators", "resetValueIf", "setValueIf", "setValueExpression", "defaultValueExpression",
+    "defaultValue", "defaultDisplayValue", "clearIfInvisible", "useDisplayValuesInDynamicTexts", "correctAnswer"
+  ];
+  const XR_CHOICE_PROPS = [
+    "choices", "choicesFromQuestion", "choicesFromQuestionMode", "choicesOrder", "choicesVisibleIf",
+    "choicesEnableIf", "hideIfChoicesEmpty", "showOtherItem", "otherText", "showNoneItem", "noneText"
+  ];
+  const XR_CHECKBOX_PROPS = ["showSelectAllItem", "selectAllText", "minSelectedChoices", "maxSelectedChoices"];
+
   // Central XRQT / XRToolkit support configuration (Phase 3.1 — fully supported VR-UI templates)
   const XRTOOLKIT_CONFIG = {
+    supportedProperties: {
+      survey: [
+        "title", "description", "locale", "completedHtml", "showTitle", "showPageTitles", "showPageNumbers",
+        "showQuestionNumbers", "requiredMark", "questionOrder", "autoAdvanceEnabled", "clearInvisibleValues",
+        "triggers", "calculatedValues", "showTimer", "timerInfoMode", "timeLimit", "timeLimitPerPage"
+      ],
+      page: ["name", "title", "description", "visible", "visibleIf", "requiredIf", "requiredErrorText", "questionOrder", "timeLimit"],
+      panel: ["name", "title", "description", "visible", "visibleIf", "isRequired", "requiredIf", "requiredErrorText", "questionOrder"],
+      radiogroup: XR_BASE_QUESTION_PROPS.concat(XR_CHOICE_PROPS),
+      checkbox: XR_BASE_QUESTION_PROPS.concat(XR_CHOICE_PROPS, XR_CHECKBOX_PROPS),
+      tagbox: XR_BASE_QUESTION_PROPS.concat(XR_CHOICE_PROPS, XR_CHECKBOX_PROPS),
+      dropdown: XR_BASE_QUESTION_PROPS.concat(XR_CHOICE_PROPS, ["placeholder", "choicesMin", "choicesMax", "choicesStep"]),
+      boolean: XR_BASE_QUESTION_PROPS.concat(["labelTrue", "labelFalse", "valueTrue", "valueFalse"]),
+      rating: XR_BASE_QUESTION_PROPS.concat([
+        "autoGenerate", "rateCount", "rateMin", "rateMax", "rateStep", "rateValues", "minRateDescription", "maxRateDescription"
+      ]),
+      matrix: XR_BASE_QUESTION_PROPS.concat([
+        "cellType", "eachRowRequired", "eachRowUnique", "columns", "rows", "columnsVisibleIf", "rowsVisibleIf",
+        "hideIfRowsEmpty", "rowOrder"
+      ]),
+      imagepicker: XR_BASE_QUESTION_PROPS.concat([
+        "choices", "multiSelect", "choicesFromQuestion", "choicesFromQuestionMode", "choicesOrder", "choicesVisibleIf",
+        "choicesEnableIf", "hideIfChoicesEmpty"
+      ]),
+      text: XR_BASE_QUESTION_PROPS.concat(["placeholder", "maxLength"]),
+      comment: XR_BASE_QUESTION_PROPS.concat(["placeholder", "maxLength"])
+    },
+    // Supported properties SurveyJS hides in its own property grid but XRQT evaluates (shown in XRToolkit mode).
+    alwaysVisibleProperties: {
+      page: ["requiredErrorText", "timeLimit"]
+    },
     supportedElementTypes: [
       "radiogroup",
       "boolean",
@@ -3422,6 +3534,185 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       cur = parentInfo.owner;
     }
     return false;
+  }
+
+  // Short property explanations for the property grid (i) tooltips. Lookup: "<type>.<name>" first, then "<name>".
+  const PROPERTY_HELP = {
+    // --- survey
+    "survey.title": "Survey title, shown on the start screen.",
+    "survey.description": "Text below the survey title on the start screen. Supports {variable} piping.",
+    locale: "Default language of the survey texts.",
+    completedHtml: "Message on the end screen. Supports {variable} piping, e.g. {correctAnswers}.",
+    showTitle: "Show the survey title and description.",
+    showPageTitles: "Show page titles above the questions.",
+    showPageNumbers: "Prefix page titles with their number (1., 2., ...).",
+    showQuestionNumbers: "Question numbering: off, on (continuous), onPage (restart per page) or recursive (1.1 inside panels).",
+    requiredMark: "Symbol appended to required question titles (default *).",
+    "survey.questionOrder": "Question order on every page: initial or random. Pages and panels can override it.",
+    autoAdvanceEnabled: "Go to the next screen automatically once all questions on it are answered.",
+    clearInvisibleValues: "When answers of hidden questions are removed: onComplete (default), onHidden, onHiddenContainer or none (keep).",
+    triggers: "Actions that run when a condition becomes true: set/copy value, run expression, skip, complete, show/hide.",
+    calculatedValues: "Named formulas usable as {name} in expressions and texts; optionally saved with the results.",
+    showTimer: "Show the timer (in XRQT: a line below the progress counter in the navigation bar).",
+    timerInfoMode: "Timer content: page time, survey time, or both (combined).",
+    "survey.timeLimit": "Maximum time for the whole survey in seconds (0 = none). Completes the survey when it runs out.",
+    timeLimitPerPage: "Default maximum time per page in seconds (0 = none). Moves on when it runs out.",
+
+    // --- page / panel
+    "page.name": "Unique page ID used in expressions, triggers and exports.",
+    "page.title": "Page title, shown above the questions (see showPageTitles).",
+    "page.description": "Text below the page title. Supports {variable} piping.",
+    "page.visible": "Show this page. Hidden pages are skipped.",
+    "page.visibleIf": "Show the page only while this condition is true.",
+    "page.requiredIf": "While true, at least one visible question on the page must be answered.",
+    "page.requiredErrorText": "Message shown when the page requirement (requiredIf) is not met.",
+    "page.questionOrder": "Question order on this page: default (survey setting), initial or random.",
+    "page.timeLimit": "Maximum time on this page in seconds (0 = use timeLimitPerPage). Time from all visits counts.",
+    "panel.name": "Unique panel ID.",
+    "panel.title": "Panel title. In XRQT a panel is one screen showing all its questions together.",
+    "panel.description": "Text below the panel title. Supports {variable} piping.",
+    "panel.visible": "Show this panel and its questions.",
+    "panel.visibleIf": "Show the panel only while this condition is true.",
+    "panel.isRequired": "At least one visible question in the panel must be answered.",
+    "panel.requiredIf": "While true, at least one visible question in the panel must be answered.",
+    "panel.requiredErrorText": "Message shown when the panel requirement is not met.",
+    "panel.questionOrder": "Question order inside this panel: default, initial or random.",
+
+    // --- all questions
+    name: "Unique question ID: the variable name in expressions ({name}) and the column name in exports.",
+    title: "Question text. Supports {variable} piping.",
+    description: "Additional text below the question title.",
+    isRequired: "The question must be answered before moving on.",
+    requiredIf: "Make the question required while this condition is true.",
+    requiredErrorText: "Custom message shown when a required answer is missing (Next is clicked while greyed out).",
+    visible: "Show the question. Hidden questions are skipped.",
+    visibleIf: "Show the question only while this condition is true.",
+    showNumber: "Include this question in the question numbering.",
+    validators: "Extra answer checks (expression, numeric, answer count, text, regex, email) with custom messages.",
+    resetValueIf: "When this condition becomes true, the answer is reset to its default (or cleared without a default).",
+    setValueIf: "When this condition becomes true, the answer is set to setValueExpression.",
+    setValueExpression: "Value (expression) written into the answer when setValueIf becomes true.",
+    defaultValueExpression: "Computed default answer; re-evaluated until the participant changes the answer. Wins over defaultValue.",
+    defaultValue: "Preselected answer at the start (and after resetValueIf).",
+    defaultDisplayValue: "Text used for {name} piping while the question has no answer.",
+    clearIfInvisible: "Overrides the survey's clearInvisibleValues for this question.",
+    useDisplayValuesInDynamicTexts: "Piping {name} shows the choice text instead of the stored value.",
+    correctAnswer: "Correct answer for quiz scoring ({correctAnswers}, exported as correct_answers).",
+    enableIf: "Enable the element only while true. Not evaluated in XRQT (VR shows only active questions).",
+    readOnly: "Show the question but do not allow changes.",
+
+    // --- choices
+    choices: "Answer options (value + display text). Items can have their own visibleIf / enableIf.",
+    choicesFromQuestion: "Take the answer options from another choice question.",
+    choicesFromQuestionMode: "Which options to take over: all, selected or unselected ones.",
+    choicesOrder: "Option order: none (as defined), asc, desc or random (stable per session).",
+    choicesVisibleIf: "Show only options for which this condition is true; use {item} for the option value.",
+    choicesEnableIf: "Options are selectable only while true; use {item} for the option value.",
+    hideIfChoicesEmpty: "Hide the question when no option is left.",
+    showOtherItem: "Add an \"Other\" option with a free-text field.",
+    otherText: "Label of the \"Other\" option.",
+    showNoneItem: "Add a \"None\" option (in checkboxes it deselects all other options).",
+    noneText: "Label of the \"None\" option.",
+    showSelectAllItem: "Add a \"Select All\" option.",
+    selectAllText: "Label of the \"Select All\" option.",
+    minSelectedChoices: "Minimum number of selected options (checked when Next is clicked).",
+    maxSelectedChoices: "Maximum number of selectable options (0 = no limit).",
+    placeholder: "Hint text shown while nothing is selected or entered.",
+    choicesMin: "Generate numeric options starting at this value (with choicesMax / choicesStep).",
+    choicesMax: "Last generated numeric option.",
+    choicesStep: "Step between generated numeric options.",
+    multiSelect: "Allow selecting more than one image.",
+
+    // --- boolean
+    labelTrue: "Text of the \"yes\" answer.",
+    labelFalse: "Text of the \"no\" answer.",
+    valueTrue: "Value stored for the \"yes\" answer (default true).",
+    valueFalse: "Value stored for the \"no\" answer (default false).",
+
+    // --- rating
+    autoGenerate: "Generate the scale from rateMin / rateMax / rateStep (off: use rateValues).",
+    rateCount: "Number of scale points when generated.",
+    rateMin: "Lowest scale value.",
+    rateMax: "Highest scale value.",
+    rateStep: "Step between scale values.",
+    rateValues: "Explicit scale points (value + text); items can have their own visibleIf.",
+    minRateDescription: "Label for the lowest scale point.",
+    maxRateDescription: "Label for the highest scale point.",
+
+    // --- matrix
+    cellType: "Answer type per row: radio (one column) or checkbox (several columns).",
+    eachRowRequired: "Every visible row must be answered.",
+    eachRowUnique: "No two rows may have the same answer.",
+    columns: "Answer columns shared by all rows. Columns can have their own visibleIf.",
+    rows: "Statements to rate. Rows can have their own visibleIf.",
+    "comment.rows": "Height of the text box in lines.",
+    columnsVisibleIf: "Show only columns for which this condition is true; use {item} for the column value.",
+    rowsVisibleIf: "Show only rows for which this condition is true; use {item} for the row value.",
+    hideIfRowsEmpty: "Hide the matrix when no row is left.",
+    rowOrder: "Row order: initial or random (stable per session).",
+
+    // --- text / comment
+    maxLength: "Maximum number of characters (0 = no limit, -1 = survey default)."
+  };
+
+  function getPropertyHelp(obj, propName) {
+    const type = obj && obj.getType ? obj.getType() : "survey";
+    return PROPERTY_HELP[type + "." + propName] || PROPERTY_HELP[propName] || "";
+  }
+
+  function getXrSupportedPropertySet(obj) {
+    if (!obj) return null;
+    const type = obj.getType ? obj.getType() : "survey";
+    const list = XRTOOLKIT_CONFIG.supportedProperties[type];
+    return list ? new Set(list) : null;
+  }
+
+  function isXrAlwaysVisibleProperty(obj, propName) {
+    const type = obj && obj.getType ? obj.getType() : "survey";
+    const list = XRTOOLKIT_CONFIG.alwaysVisibleProperties[type];
+    return Boolean(list) && list.indexOf(propName) !== -1;
+  }
+
+  function describeJsonValue(v) {
+    let text;
+    try {
+      text = typeof v === "string" ? v : JSON.stringify(v);
+    } catch (e) {
+      text = String(v);
+    }
+    text = text === undefined ? "" : String(text);
+    return text.length > 60 ? text.slice(0, 57) + "..." : text;
+  }
+
+  // Structural JSON keys (containers, type marker) are never reported as ignored properties.
+  const XR_STRUCTURAL_KEYS = new Set(["type", "pages", "elements", "templateElements", "questions"]);
+
+  // Properties present in the element's own JSON (i.e. set away from their SurveyJS default) that the XRQT Unity
+  // runtime does not evaluate. Uses toJSON() because isDefaultValueByObj() also flags untouched computed defaults.
+  function getXrIgnoredProperties(obj) {
+    const supported = getXrSupportedPropertySet(obj);
+    if (!supported || typeof obj.toJSON !== "function") return [];
+    let json;
+    try {
+      json = obj.toJSON() || {};
+    } catch (e) {
+      return [];
+    }
+    const type = obj.getType ? obj.getType() : "survey";
+    const result = [];
+    Object.keys(json).forEach(function (key) {
+      if (supported.has(key) || XR_STRUCTURAL_KEYS.has(key)) return;
+      const prop = Survey.Serializer.findProperty(type, key);
+      if (!prop) return;
+      result.push({
+        prop: prop,
+        name: key,
+        label: formatPropertyLabel(key),
+        valueText: describeJsonValue(json[key])
+      });
+    });
+    result.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+    return result;
   }
 
   function isElementSupportedInMode(type, editorMode) {
@@ -3511,6 +3802,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       name === "rows" && obj.getType && obj.getType() === "comment" ||
       name === "labelTrue" ||
       name === "labelFalse" ||
+      name === "valueTrue" ||
+      name === "valueFalse" ||
       name === "swapOrder" ||
       name === "renderAs"
     ) {
@@ -4193,9 +4486,15 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     return newEl;
   }
 
-  function getEditableProperties(obj, showAdvanced) {
+  // In XRToolkit mode only the properties of XRTOOLKIT_CONFIG.supportedProperties are offered (element types without
+  // an entry, i.e. unsupported types, keep the full grid). Dynamic SurveyJS visibility still applies.
+  function getEditableProperties(obj, showAdvanced, editorMode) {
     if (!obj) return [];
-    const props = Survey.Serializer.getPropertiesByObj(obj) || [];
+    const xrSupported = editorMode === "xrtoolkit" ? getXrSupportedPropertySet(obj) : null;
+    if (xrSupported) showAdvanced = false;
+    const props = (Survey.Serializer.getPropertiesByObj(obj) || []).filter(function (prop) {
+      return !xrSupported || xrSupported.has(prop.name);
+    });
     const grouped = new Map();
     CATEGORY_ORDER.forEach(function (cat) {
       grouped.set(cat, []);
@@ -4204,7 +4503,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     props.forEach(function (prop) {
       if (prop.isSerializable === false) return;
       if (LEGACY_ALIAS_PROPS.has(prop.name)) return;
-      if (!showAdvanced) {
+      if (!showAdvanced && !(xrSupported && isXrAlwaysVisibleProperty(obj, prop.name))) {
         let isVis = true;
         try {
           isVis = prop.isVisible(null, obj);
@@ -4500,6 +4799,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     collectAllNames: collectAllNames,
     convertElementType: convertElementType,
     getEditableProperties: getEditableProperties,
+    getXrIgnoredProperties: getXrIgnoredProperties,
+    getPropertyHelp: getPropertyHelp,
     getPropertyChoices: getPropertyChoices,
     getLocalizableString: getLocalizableString,
     validateExpressionSyntax: validateExpressionSyntax,
@@ -7938,7 +8239,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
   let rootEl = null;
   let propSearch = "";
-  const collapsedCategories = new Set(["Navigation & Quiz", "Timer & Progress", "Completion", "Advanced"]);
+  const collapsedCategoriesAll = new Set(["Navigation & Quiz", "Timer & Progress", "Completion", "Advanced"]);
+  // XRToolkit mode shows only supported properties, so every category starts expanded.
+  const collapsedCategoriesXr = new Set();
+  let ignoredSectionOpen = false;
 
   function getPropertyValue(obj, prop) {
     if (prop.isLocalizable) {
@@ -7973,7 +8277,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     }
   }
 
-  function resetProperty(obj, prop) {
+  // Restores the SurveyJS default without committing (callers commit once).
+  function clearPropertyValue(obj, prop) {
     if (prop.name === "name") return;
     if (prop.isLocalizable) {
       const locStr = Schema.getLocalizableString(obj, prop);
@@ -7981,10 +8286,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     } else if (typeof obj.resetPropertyValue === "function") {
       obj.resetPropertyValue(prop.name);
     } else {
-      const def = typeof prop.getDefaultValue === "function" ? prop.getDefaultValue(obj) : prop.defaultValue;
-      setPropertyValue(obj, prop, def, "immediate");
-      return;
+      obj[prop.name] = typeof prop.getDefaultValue === "function" ? prop.getDefaultValue(obj) : prop.defaultValue;
     }
+  }
+
+  function resetProperty(obj, prop) {
+    if (prop.name === "name") return;
+    clearPropertyValue(obj, prop);
     State.commitChange("Reset " + prop.name);
   }
 
@@ -8792,12 +9100,18 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const head = document.createElement("div");
     head.className = "sjs-ed-prop-head";
     const labelText = Schema.escapeHtml(prop.name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, function (c) { return c.toUpperCase(); }));
+    const help = Schema.getPropertyHelp ? Schema.getPropertyHelp(obj, prop.name) : "";
+    const helpAttr = help ? ' title="' + Schema.escapeHtml(help) + '"' : "";
     head.innerHTML =
-      '<div class="sjs-ed-prop-labels"><span class="sjs-ed-prop-title">' +
+      '<div class="sjs-ed-prop-labels"><span class="sjs-ed-prop-title"' +
+      helpAttr +
+      ">" +
       labelText +
       '</span><code class="sjs-ed-prop-key">' +
       Schema.escapeHtml(prop.name) +
-      "</code></div>";
+      "</code>" +
+      (help ? '<span class="sjs-ed-prop-info" tabindex="0" role="img" aria-label="' + Schema.escapeHtml(help) + '"' + helpAttr + ">i</span>" : "") +
+      "</div>";
 
     if (!isDefault && prop.name !== "name") {
       const rst = document.createElement("button");
@@ -8824,6 +9138,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const showAdv = State.getShowAdvancedProps();
     const typeName = target.getType ? target.getType() : "survey";
     const crumbs = buildBreadcrumb(survey, desc, target);
+    const isXrMode = State.getEditorMode() === "xrtoolkit";
+    const collapsedCategories = isXrMode ? collapsedCategoriesXr : collapsedCategoriesAll;
 
     const prevScroll = rootEl.querySelector(".sjs-ed-pg-scroll")?.scrollTop || 0;
     rootEl.innerHTML = "";
@@ -8836,9 +9152,13 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       Icons.forType(typeName) +
       "<span>Properties: " +
       Schema.escapeHtml(target.name || Schema.getTypeLabel(typeName)) +
-      '</span></div><label class="sjs-ed-mini-chk" title="Include hidden/internal SurveyJS properties"><input type="checkbox" class="sjs-ed-adv-toggle"' +
-      (showAdv ? " checked" : "") +
-      "> All</label></div>";
+      "</span></div>" +
+      (isXrMode
+        ? ""
+        : '<label class="sjs-ed-mini-chk" title="Include hidden/internal SurveyJS properties"><input type="checkbox" class="sjs-ed-adv-toggle"' +
+          (showAdv ? " checked" : "") +
+          "> All</label>") +
+      "</div>";
 
     const crumbBar = document.createElement("div");
     crumbBar.className = "sjs-ed-breadcrumbs";
@@ -8865,9 +9185,12 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     top.appendChild(searchWrap);
     rootEl.appendChild(top);
 
-    top.querySelector(".sjs-ed-adv-toggle").addEventListener("change", function (ev) {
-      State.setShowAdvancedProps(ev.target.checked);
-    });
+    const advToggle = top.querySelector(".sjs-ed-adv-toggle");
+    if (advToggle) {
+      advToggle.addEventListener("change", function (ev) {
+        State.setShowAdvancedProps(ev.target.checked);
+      });
+    }
     const searchIn = top.querySelector(".sjs-ed-pg-search");
     searchIn.addEventListener("input", function () {
       propSearch = searchIn.value;
@@ -8905,7 +9228,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         }
       }
     }
-    const groups = Schema.getEditableProperties(target, showAdv);
+    const groups = Schema.getEditableProperties(target, showAdv, State.getEditorMode());
     const q = propSearch.trim().toLowerCase();
 
     groups.forEach(function (grp) {
@@ -8947,8 +9270,79 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       scrollBox.appendChild(sec);
     });
 
+    if (isXrMode) {
+      const ignoredSection = createXrIgnoredSection(target);
+      if (ignoredSection) scrollBox.appendChild(ignoredSection);
+    }
+
     rootEl.appendChild(scrollBox);
     scrollBox.scrollTop = prevScroll;
+  }
+
+  // "⚠ Ignored in XRToolkit (N)": properties set away from their default that the Unity runtime does not evaluate.
+  function createXrIgnoredSection(target) {
+    const ignored = Schema.getXrIgnoredProperties ? Schema.getXrIgnoredProperties(target) : [];
+    if (ignored.length === 0) return null;
+
+    const sec = document.createElement("div");
+    sec.className = "sjs-ed-pg-cat sjs-ed-pg-xr-ignored";
+
+    const head = document.createElement("div");
+    head.className = "sjs-ed-pg-xr-ignored-head";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "sjs-ed-pg-cat-btn";
+    toggle.title = "Set in the JSON, but not evaluated by the XRQT Unity runtime";
+    toggle.innerHTML =
+      Icons.ui(ignoredSectionOpen ? "chevronDown" : "chevronRight") +
+      "<span>⚠ Ignored in XRToolkit</span>" +
+      '<span class="sjs-ed-cat-count">' + ignored.length + "</span>";
+    toggle.addEventListener("click", function () {
+      ignoredSectionOpen = !ignoredSectionOpen;
+      render();
+    });
+    head.appendChild(toggle);
+
+    const resetAll = document.createElement("button");
+    resetAll.type = "button";
+    resetAll.className = "sjs-ed-btn-xs sjs-ed-pg-xr-reset-all";
+    resetAll.title = "Reset all ignored properties to their SurveyJS defaults";
+    resetAll.innerHTML = Icons.ui("reset") + " Reset all";
+    resetAll.addEventListener("click", function () {
+      ignored.forEach(function (item) {
+        clearPropertyValue(target, item.prop);
+      });
+      State.commitChange("Reset " + ignored.length + " ignored properties");
+    });
+    head.appendChild(resetAll);
+    sec.appendChild(head);
+
+    if (ignoredSectionOpen) {
+      const list = document.createElement("div");
+      list.className = "sjs-ed-pg-xr-ignored-list";
+      ignored.forEach(function (item) {
+        const row = document.createElement("div");
+        row.className = "sjs-ed-pg-xr-ignored-row";
+        row.innerHTML =
+          '<code class="sjs-ed-prop-key" title="' +
+          Schema.escapeHtml((Schema.getPropertyHelp(target, item.name) || item.label) + " (not evaluated by XRQT)") + '">' +
+          Schema.escapeHtml(item.name) + "</code>" +
+          '<span class="sjs-ed-pg-xr-ignored-val" title="' + Schema.escapeHtml(item.valueText) + '">' +
+          Schema.escapeHtml(item.valueText) + "</span>";
+        const rst = document.createElement("button");
+        rst.type = "button";
+        rst.className = "sjs-ed-icon-btn sjs-ed-prop-reset";
+        rst.title = "Reset '" + item.name + "' to default";
+        rst.innerHTML = Icons.ui("reset");
+        rst.addEventListener("click", function () {
+          resetProperty(target, item.prop);
+        });
+        row.appendChild(rst);
+        list.appendChild(row);
+      });
+      sec.appendChild(list);
+    }
+    return sec;
   }
 
   function mount(el) {
@@ -9311,9 +9705,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       if (tType === "setvaluetrigger") summary = "Set " + (tr.setToName || "?") + " = " + JSON.stringify(tr.setValue);
       else if (tType === "copyvaluetrigger") summary = "Copy " + (tr.fromName || "?") + " → " + (tr.setToName || "?");
       else if (tType === "skiptrigger") summary = "Skip to " + (tr.gotoName || "?");
-      else if (tType === "completetrigger") summary = "Complete Survey immediately";
+      else if (tType === "completetrigger") summary = "Complete Survey (Next becomes Complete on this page)";
       else if (tType === "runexpressiontrigger") summary = "Run " + (tr.runExpression || "?") + (tr.setToName ? " → " + tr.setToName : "");
-      else if (tType === "visibletrigger") summary = "Show pages/questions";
+      else if (tType === "visibletrigger") summary = "Show pages/questions (hide again when false)";
 
       rules.push({
         sourceType: "trigger",
@@ -9361,16 +9755,17 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       html += '<label class="sjs-ed-label">THEN Action</label>';
       html += '<select class="sjs-ed-select sjs-ed-wiz-action">';
       html += '<option value="visibleIf"' + (draft.actionType === "visibleIf" ? " selected" : "") + ">Show Element / Page (visibleIf)</option>";
+      // Element-level enableIf is not evaluated by XRQT (VR shows only active questions): offered in "All" mode only.
       if (State.getEditorMode() !== "xrtoolkit") {
         html += '<option value="enableIf"' + (draft.actionType === "enableIf" ? " selected" : "") + ">Enable Element / Page (enableIf)</option>";
-        html += '<option value="requiredIf"' + (draft.actionType === "requiredIf" ? " selected" : "") + ">Make Element Required (requiredIf)</option>";
-        html += '<option value="resetValueIf"' + (draft.actionType === "resetValueIf" ? " selected" : "") + ">Reset Element Value (resetValueIf)</option>";
-        html += '<option value="setvaluetrigger"' + (draft.actionType === "setvaluetrigger" ? " selected" : "") + ">Trigger: Set Question Value</option>";
-        html += '<option value="copyvaluetrigger"' + (draft.actionType === "copyvaluetrigger" ? " selected" : "") + ">Trigger: Copy Value From Question</option>";
-        html += '<option value="skiptrigger"' + (draft.actionType === "skiptrigger" ? " selected" : "") + ">Trigger: Skip To Question</option>";
-        html += '<option value="completetrigger"' + (draft.actionType === "completetrigger" ? " selected" : "") + ">Trigger: Complete Survey</option>";
-        html += '<option value="runexpressiontrigger"' + (draft.actionType === "runexpressiontrigger" ? " selected" : "") + ">Trigger: Run Expression</option>";
       }
+      html += '<option value="requiredIf"' + (draft.actionType === "requiredIf" ? " selected" : "") + ">Make Element Required (requiredIf)</option>";
+      html += '<option value="resetValueIf"' + (draft.actionType === "resetValueIf" ? " selected" : "") + ">Reset Element Value (resetValueIf)</option>";
+      html += '<option value="setvaluetrigger"' + (draft.actionType === "setvaluetrigger" ? " selected" : "") + ">Trigger: Set Question Value</option>";
+      html += '<option value="copyvaluetrigger"' + (draft.actionType === "copyvaluetrigger" ? " selected" : "") + ">Trigger: Copy Value From Question</option>";
+      html += '<option value="skiptrigger"' + (draft.actionType === "skiptrigger" ? " selected" : "") + ">Trigger: Skip To Question</option>";
+      html += '<option value="completetrigger"' + (draft.actionType === "completetrigger" ? " selected" : "") + ">Trigger: Complete Survey</option>";
+      html += '<option value="runexpressiontrigger"' + (draft.actionType === "runexpressiontrigger" ? " selected" : "") + ">Trigger: Run Expression</option>";
       html += "</select></div>";
 
       if (draft.actionType !== "completetrigger") {
@@ -9487,6 +9882,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   }
 
   function renderRulesView(survey) {
+    const isXrMode = State.getEditorMode() === "xrtoolkit";
     const rules = collectAllRules(survey).filter(function (r) {
       if (!filterText) return true;
       const q = filterText.toLowerCase();
@@ -9513,6 +9909,9 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         html += '<div class="sjs-ed-rule-top">';
         html += '<span class="sjs-ed-badge logic">' + Schema.escapeHtml(r.propName) + "</span>";
         html += '<strong class="sjs-ed-rule-action">' + Schema.escapeHtml(r.actionLabel) + "</strong>";
+        if (isXrMode && r.propName === "enableIf") {
+          html += '<span class="sjs-ed-badge xr-warn" title="XRQT shows only active questions; element-level enableIf is not evaluated in Unity">⚠ Ignored in XRToolkit</span>';
+        }
         if (r.extra) html += '<span class="sjs-ed-badge">' + Schema.escapeHtml(r.extra) + "</span>";
         html += '<div class="sjs-ed-adorners">';
         html += '<button type="button" class="sjs-ed-btn-xs sjs-ed-rule-edit">' + Icons.ui("wand") + " Edit</button>";
@@ -9674,6 +10073,10 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
         if (tType === "setvaluetrigger" || tType === "copyvaluetrigger" || tType === "runexpressiontrigger") {
           html += '<div class="sjs-ed-field-block"><label class="sjs-ed-label">setToName</label><select class="sjs-ed-select sjs-ed-trig-prop" data-tp="setToName"><option value="">-- Select --</option>';
+          // setToName may name a survey variable instead of a question (e.g. runexpression results).
+          if (tr.setToName && !questions.some(function (q) { return q.name === tr.setToName; })) {
+            html += '<option value="' + Schema.escapeHtml(tr.setToName) + '" selected>' + Schema.escapeHtml(tr.setToName) + " (variable)</option>";
+          }
           questions.forEach(function (q) {
             html += '<option value="' + Schema.escapeHtml(q.name) + '"' + (tr.setToName === q.name ? " selected" : "") + ">" + Schema.escapeHtml(q.name) + "</option>";
           });
@@ -9796,18 +10199,11 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     const survey = State.getSurvey();
     const diagCount = Schema.validateAllExpressions(survey).length;
 
-    const isXrMode = State.getEditorMode() === "xrtoolkit";
-    if (isXrMode && (subView === "calculated" || subView === "triggers")) {
-      subView = "rules";
-    }
-
     let html = '<div class="sjs-ed-subtoolbar">';
     html += '<div class="sjs-ed-pill-group">';
     html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "rules" ? "active" : "") + '" data-lview="rules">Conditional Rules</button>';
-    if (!isXrMode) {
-      html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "calculated" ? "active" : "") + '" data-lview="calculated">Calculated Values (' + (survey.calculatedValues ? survey.calculatedValues.length : 0) + ")</button>";
-      html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "triggers" ? "active" : "") + '" data-lview="triggers">Triggers (' + (survey.triggers ? survey.triggers.length : 0) + ")</button>";
-    }
+    html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "calculated" ? "active" : "") + '" data-lview="calculated">Calculated Values (' + (survey.calculatedValues ? survey.calculatedValues.length : 0) + ")</button>";
+    html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "triggers" ? "active" : "") + '" data-lview="triggers">Triggers (' + (survey.triggers ? survey.triggers.length : 0) + ")</button>";
     html += '<button type="button" class="sjs-ed-pill-btn ' + (subView === "diagnostics" ? "active" : "") + '" data-lview="diagnostics">Diagnostics' + (diagCount > 0 ? ' <span class="sjs-ed-count-err">' + diagCount + "</span>" : "") + "</button>";
     html += "</div>";
 

@@ -152,8 +152,51 @@
     "filter"
   ];
 
+  // Properties the XRQT Unity runtime evaluates (IMPLEMENTATION_PLAN_XRQT_PROPERTIES.md, "Property-Whitelist").
+  const XR_BASE_QUESTION_PROPS = [
+    "name", "title", "description", "isRequired", "requiredIf", "requiredErrorText", "visible", "visibleIf",
+    "showNumber", "validators", "resetValueIf", "setValueIf", "setValueExpression", "defaultValueExpression",
+    "defaultValue", "defaultDisplayValue", "clearIfInvisible", "useDisplayValuesInDynamicTexts", "correctAnswer"
+  ];
+  const XR_CHOICE_PROPS = [
+    "choices", "choicesFromQuestion", "choicesFromQuestionMode", "choicesOrder", "choicesVisibleIf",
+    "choicesEnableIf", "hideIfChoicesEmpty", "showOtherItem", "otherText", "showNoneItem", "noneText"
+  ];
+  const XR_CHECKBOX_PROPS = ["showSelectAllItem", "selectAllText", "minSelectedChoices", "maxSelectedChoices"];
+
   // Central XRQT / XRToolkit support configuration (Phase 3.1 — fully supported VR-UI templates)
   const XRTOOLKIT_CONFIG = {
+    supportedProperties: {
+      survey: [
+        "title", "description", "locale", "completedHtml", "showTitle", "showPageTitles", "showPageNumbers",
+        "showQuestionNumbers", "requiredMark", "questionOrder", "autoAdvanceEnabled", "clearInvisibleValues",
+        "triggers", "calculatedValues", "showTimer", "timerInfoMode", "timeLimit", "timeLimitPerPage"
+      ],
+      page: ["name", "title", "description", "visible", "visibleIf", "requiredIf", "requiredErrorText", "questionOrder", "timeLimit"],
+      panel: ["name", "title", "description", "visible", "visibleIf", "isRequired", "requiredIf", "requiredErrorText", "questionOrder"],
+      radiogroup: XR_BASE_QUESTION_PROPS.concat(XR_CHOICE_PROPS),
+      checkbox: XR_BASE_QUESTION_PROPS.concat(XR_CHOICE_PROPS, XR_CHECKBOX_PROPS),
+      tagbox: XR_BASE_QUESTION_PROPS.concat(XR_CHOICE_PROPS, XR_CHECKBOX_PROPS),
+      dropdown: XR_BASE_QUESTION_PROPS.concat(XR_CHOICE_PROPS, ["placeholder", "choicesMin", "choicesMax", "choicesStep"]),
+      boolean: XR_BASE_QUESTION_PROPS.concat(["labelTrue", "labelFalse", "valueTrue", "valueFalse"]),
+      rating: XR_BASE_QUESTION_PROPS.concat([
+        "autoGenerate", "rateCount", "rateMin", "rateMax", "rateStep", "rateValues", "minRateDescription", "maxRateDescription"
+      ]),
+      matrix: XR_BASE_QUESTION_PROPS.concat([
+        "cellType", "eachRowRequired", "eachRowUnique", "columns", "rows", "columnsVisibleIf", "rowsVisibleIf",
+        "hideIfRowsEmpty", "rowOrder"
+      ]),
+      imagepicker: XR_BASE_QUESTION_PROPS.concat([
+        "choices", "multiSelect", "choicesFromQuestion", "choicesFromQuestionMode", "choicesOrder", "choicesVisibleIf",
+        "choicesEnableIf", "hideIfChoicesEmpty"
+      ]),
+      text: XR_BASE_QUESTION_PROPS.concat(["placeholder", "maxLength"]),
+      comment: XR_BASE_QUESTION_PROPS.concat(["placeholder", "maxLength"])
+    },
+    // Supported properties SurveyJS hides in its own property grid but XRQT evaluates (shown in XRToolkit mode).
+    alwaysVisibleProperties: {
+      page: ["requiredErrorText", "timeLimit"]
+    },
     supportedElementTypes: [
       "radiogroup",
       "boolean",
@@ -222,6 +265,185 @@
       cur = parentInfo.owner;
     }
     return false;
+  }
+
+  // Short property explanations for the property grid (i) tooltips. Lookup: "<type>.<name>" first, then "<name>".
+  const PROPERTY_HELP = {
+    // --- survey
+    "survey.title": "Survey title, shown on the start screen.",
+    "survey.description": "Text below the survey title on the start screen. Supports {variable} piping.",
+    locale: "Default language of the survey texts.",
+    completedHtml: "Message on the end screen. Supports {variable} piping, e.g. {correctAnswers}.",
+    showTitle: "Show the survey title and description.",
+    showPageTitles: "Show page titles above the questions.",
+    showPageNumbers: "Prefix page titles with their number (1., 2., ...).",
+    showQuestionNumbers: "Question numbering: off, on (continuous), onPage (restart per page) or recursive (1.1 inside panels).",
+    requiredMark: "Symbol appended to required question titles (default *).",
+    "survey.questionOrder": "Question order on every page: initial or random. Pages and panels can override it.",
+    autoAdvanceEnabled: "Go to the next screen automatically once all questions on it are answered.",
+    clearInvisibleValues: "When answers of hidden questions are removed: onComplete (default), onHidden, onHiddenContainer or none (keep).",
+    triggers: "Actions that run when a condition becomes true: set/copy value, run expression, skip, complete, show/hide.",
+    calculatedValues: "Named formulas usable as {name} in expressions and texts; optionally saved with the results.",
+    showTimer: "Show the timer (in XRQT: a line below the progress counter in the navigation bar).",
+    timerInfoMode: "Timer content: page time, survey time, or both (combined).",
+    "survey.timeLimit": "Maximum time for the whole survey in seconds (0 = none). Completes the survey when it runs out.",
+    timeLimitPerPage: "Default maximum time per page in seconds (0 = none). Moves on when it runs out.",
+
+    // --- page / panel
+    "page.name": "Unique page ID used in expressions, triggers and exports.",
+    "page.title": "Page title, shown above the questions (see showPageTitles).",
+    "page.description": "Text below the page title. Supports {variable} piping.",
+    "page.visible": "Show this page. Hidden pages are skipped.",
+    "page.visibleIf": "Show the page only while this condition is true.",
+    "page.requiredIf": "While true, at least one visible question on the page must be answered.",
+    "page.requiredErrorText": "Message shown when the page requirement (requiredIf) is not met.",
+    "page.questionOrder": "Question order on this page: default (survey setting), initial or random.",
+    "page.timeLimit": "Maximum time on this page in seconds (0 = use timeLimitPerPage). Time from all visits counts.",
+    "panel.name": "Unique panel ID.",
+    "panel.title": "Panel title. In XRQT a panel is one screen showing all its questions together.",
+    "panel.description": "Text below the panel title. Supports {variable} piping.",
+    "panel.visible": "Show this panel and its questions.",
+    "panel.visibleIf": "Show the panel only while this condition is true.",
+    "panel.isRequired": "At least one visible question in the panel must be answered.",
+    "panel.requiredIf": "While true, at least one visible question in the panel must be answered.",
+    "panel.requiredErrorText": "Message shown when the panel requirement is not met.",
+    "panel.questionOrder": "Question order inside this panel: default, initial or random.",
+
+    // --- all questions
+    name: "Unique question ID: the variable name in expressions ({name}) and the column name in exports.",
+    title: "Question text. Supports {variable} piping.",
+    description: "Additional text below the question title.",
+    isRequired: "The question must be answered before moving on.",
+    requiredIf: "Make the question required while this condition is true.",
+    requiredErrorText: "Custom message shown when a required answer is missing (Next is clicked while greyed out).",
+    visible: "Show the question. Hidden questions are skipped.",
+    visibleIf: "Show the question only while this condition is true.",
+    showNumber: "Include this question in the question numbering.",
+    validators: "Extra answer checks (expression, numeric, answer count, text, regex, email) with custom messages.",
+    resetValueIf: "When this condition becomes true, the answer is reset to its default (or cleared without a default).",
+    setValueIf: "When this condition becomes true, the answer is set to setValueExpression.",
+    setValueExpression: "Value (expression) written into the answer when setValueIf becomes true.",
+    defaultValueExpression: "Computed default answer; re-evaluated until the participant changes the answer. Wins over defaultValue.",
+    defaultValue: "Preselected answer at the start (and after resetValueIf).",
+    defaultDisplayValue: "Text used for {name} piping while the question has no answer.",
+    clearIfInvisible: "Overrides the survey's clearInvisibleValues for this question.",
+    useDisplayValuesInDynamicTexts: "Piping {name} shows the choice text instead of the stored value.",
+    correctAnswer: "Correct answer for quiz scoring ({correctAnswers}, exported as correct_answers).",
+    enableIf: "Enable the element only while true. Not evaluated in XRQT (VR shows only active questions).",
+    readOnly: "Show the question but do not allow changes.",
+
+    // --- choices
+    choices: "Answer options (value + display text). Items can have their own visibleIf / enableIf.",
+    choicesFromQuestion: "Take the answer options from another choice question.",
+    choicesFromQuestionMode: "Which options to take over: all, selected or unselected ones.",
+    choicesOrder: "Option order: none (as defined), asc, desc or random (stable per session).",
+    choicesVisibleIf: "Show only options for which this condition is true; use {item} for the option value.",
+    choicesEnableIf: "Options are selectable only while true; use {item} for the option value.",
+    hideIfChoicesEmpty: "Hide the question when no option is left.",
+    showOtherItem: "Add an \"Other\" option with a free-text field.",
+    otherText: "Label of the \"Other\" option.",
+    showNoneItem: "Add a \"None\" option (in checkboxes it deselects all other options).",
+    noneText: "Label of the \"None\" option.",
+    showSelectAllItem: "Add a \"Select All\" option.",
+    selectAllText: "Label of the \"Select All\" option.",
+    minSelectedChoices: "Minimum number of selected options (checked when Next is clicked).",
+    maxSelectedChoices: "Maximum number of selectable options (0 = no limit).",
+    placeholder: "Hint text shown while nothing is selected or entered.",
+    choicesMin: "Generate numeric options starting at this value (with choicesMax / choicesStep).",
+    choicesMax: "Last generated numeric option.",
+    choicesStep: "Step between generated numeric options.",
+    multiSelect: "Allow selecting more than one image.",
+
+    // --- boolean
+    labelTrue: "Text of the \"yes\" answer.",
+    labelFalse: "Text of the \"no\" answer.",
+    valueTrue: "Value stored for the \"yes\" answer (default true).",
+    valueFalse: "Value stored for the \"no\" answer (default false).",
+
+    // --- rating
+    autoGenerate: "Generate the scale from rateMin / rateMax / rateStep (off: use rateValues).",
+    rateCount: "Number of scale points when generated.",
+    rateMin: "Lowest scale value.",
+    rateMax: "Highest scale value.",
+    rateStep: "Step between scale values.",
+    rateValues: "Explicit scale points (value + text); items can have their own visibleIf.",
+    minRateDescription: "Label for the lowest scale point.",
+    maxRateDescription: "Label for the highest scale point.",
+
+    // --- matrix
+    cellType: "Answer type per row: radio (one column) or checkbox (several columns).",
+    eachRowRequired: "Every visible row must be answered.",
+    eachRowUnique: "No two rows may have the same answer.",
+    columns: "Answer columns shared by all rows. Columns can have their own visibleIf.",
+    rows: "Statements to rate. Rows can have their own visibleIf.",
+    "comment.rows": "Height of the text box in lines.",
+    columnsVisibleIf: "Show only columns for which this condition is true; use {item} for the column value.",
+    rowsVisibleIf: "Show only rows for which this condition is true; use {item} for the row value.",
+    hideIfRowsEmpty: "Hide the matrix when no row is left.",
+    rowOrder: "Row order: initial or random (stable per session).",
+
+    // --- text / comment
+    maxLength: "Maximum number of characters (0 = no limit, -1 = survey default)."
+  };
+
+  function getPropertyHelp(obj, propName) {
+    const type = obj && obj.getType ? obj.getType() : "survey";
+    return PROPERTY_HELP[type + "." + propName] || PROPERTY_HELP[propName] || "";
+  }
+
+  function getXrSupportedPropertySet(obj) {
+    if (!obj) return null;
+    const type = obj.getType ? obj.getType() : "survey";
+    const list = XRTOOLKIT_CONFIG.supportedProperties[type];
+    return list ? new Set(list) : null;
+  }
+
+  function isXrAlwaysVisibleProperty(obj, propName) {
+    const type = obj && obj.getType ? obj.getType() : "survey";
+    const list = XRTOOLKIT_CONFIG.alwaysVisibleProperties[type];
+    return Boolean(list) && list.indexOf(propName) !== -1;
+  }
+
+  function describeJsonValue(v) {
+    let text;
+    try {
+      text = typeof v === "string" ? v : JSON.stringify(v);
+    } catch (e) {
+      text = String(v);
+    }
+    text = text === undefined ? "" : String(text);
+    return text.length > 60 ? text.slice(0, 57) + "..." : text;
+  }
+
+  // Structural JSON keys (containers, type marker) are never reported as ignored properties.
+  const XR_STRUCTURAL_KEYS = new Set(["type", "pages", "elements", "templateElements", "questions"]);
+
+  // Properties present in the element's own JSON (i.e. set away from their SurveyJS default) that the XRQT Unity
+  // runtime does not evaluate. Uses toJSON() because isDefaultValueByObj() also flags untouched computed defaults.
+  function getXrIgnoredProperties(obj) {
+    const supported = getXrSupportedPropertySet(obj);
+    if (!supported || typeof obj.toJSON !== "function") return [];
+    let json;
+    try {
+      json = obj.toJSON() || {};
+    } catch (e) {
+      return [];
+    }
+    const type = obj.getType ? obj.getType() : "survey";
+    const result = [];
+    Object.keys(json).forEach(function (key) {
+      if (supported.has(key) || XR_STRUCTURAL_KEYS.has(key)) return;
+      const prop = Survey.Serializer.findProperty(type, key);
+      if (!prop) return;
+      result.push({
+        prop: prop,
+        name: key,
+        label: formatPropertyLabel(key),
+        valueText: describeJsonValue(json[key])
+      });
+    });
+    result.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+    return result;
   }
 
   function isElementSupportedInMode(type, editorMode) {
@@ -311,6 +533,8 @@
       name === "rows" && obj.getType && obj.getType() === "comment" ||
       name === "labelTrue" ||
       name === "labelFalse" ||
+      name === "valueTrue" ||
+      name === "valueFalse" ||
       name === "swapOrder" ||
       name === "renderAs"
     ) {
@@ -993,9 +1217,15 @@
     return newEl;
   }
 
-  function getEditableProperties(obj, showAdvanced) {
+  // In XRToolkit mode only the properties of XRTOOLKIT_CONFIG.supportedProperties are offered (element types without
+  // an entry, i.e. unsupported types, keep the full grid). Dynamic SurveyJS visibility still applies.
+  function getEditableProperties(obj, showAdvanced, editorMode) {
     if (!obj) return [];
-    const props = Survey.Serializer.getPropertiesByObj(obj) || [];
+    const xrSupported = editorMode === "xrtoolkit" ? getXrSupportedPropertySet(obj) : null;
+    if (xrSupported) showAdvanced = false;
+    const props = (Survey.Serializer.getPropertiesByObj(obj) || []).filter(function (prop) {
+      return !xrSupported || xrSupported.has(prop.name);
+    });
     const grouped = new Map();
     CATEGORY_ORDER.forEach(function (cat) {
       grouped.set(cat, []);
@@ -1004,7 +1234,7 @@
     props.forEach(function (prop) {
       if (prop.isSerializable === false) return;
       if (LEGACY_ALIAS_PROPS.has(prop.name)) return;
-      if (!showAdvanced) {
+      if (!showAdvanced && !(xrSupported && isXrAlwaysVisibleProperty(obj, prop.name))) {
         let isVis = true;
         try {
           isVis = prop.isVisible(null, obj);
@@ -1300,6 +1530,8 @@
     collectAllNames: collectAllNames,
     convertElementType: convertElementType,
     getEditableProperties: getEditableProperties,
+    getXrIgnoredProperties: getXrIgnoredProperties,
+    getPropertyHelp: getPropertyHelp,
     getPropertyChoices: getPropertyChoices,
     getLocalizableString: getLocalizableString,
     validateExpressionSyntax: validateExpressionSyntax,
