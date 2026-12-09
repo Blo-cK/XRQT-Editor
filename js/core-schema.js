@@ -152,7 +152,7 @@
     "filter"
   ];
 
-  // Properties the XRQT Unity runtime evaluates (IMPLEMENTATION_PLAN_XRQT_PROPERTIES.md, "Property-Whitelist").
+  // Properties evaluated by the XRQT Unity runtime (v1.0.0).
   const XR_BASE_QUESTION_PROPS = [
     "name", "title", "description", "isRequired", "requiredIf", "requiredErrorText", "visible", "visibleIf",
     "showNumber", "validators", "resetValueIf", "setValueIf", "setValueExpression", "defaultValueExpression",
@@ -164,7 +164,7 @@
   ];
   const XR_CHECKBOX_PROPS = ["showSelectAllItem", "selectAllText", "minSelectedChoices", "maxSelectedChoices"];
 
-  // Central XRQT / XRToolkit support configuration (Phase 3.1 — fully supported VR-UI templates)
+  // Central XRQT support configuration (v1.0.0 — supported XR-UI templates)
   const XRTOOLKIT_CONFIG = {
     supportedProperties: {
       survey: [

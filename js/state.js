@@ -40,7 +40,7 @@
       json: createBlankSurveyJSON()
     },
     xrToolkitSample: {
-      name: "XRToolkit Playtest Survey (XRQT Phase 3.1)",
+      name: "XRQT Playtest Survey",
       description: "Uses only XRQT-supported VR-UI templates (Single/Multiple Choice, Dropdown, Image Picker, Boolean, Rating, Matrix, Panels, visibleIf & Translations).",
       xrCompatible: true,
       json: {

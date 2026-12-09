@@ -99,6 +99,31 @@
     });
   }
 
+  function openAboutModal() {
+    const wrap = document.createElement("div");
+    wrap.innerHTML =
+      '<p class="sjs-ed-about-lead"><strong>XRQT Editor v1.0.0</strong> <span class="sjs-ed-muted">(based on SurveyJS Form Library v3.2.7)</span></p>' +
+      '<p class="sjs-ed-help-text">Offline-capable companion web editor for the <strong>XR Questionnaire Toolkit (XRQT)</strong> Unity package.</p>' +
+      '<div class="sjs-ed-about-links">' +
+      '<div><strong>XR Questionnaire Toolkit (Unity Package):</strong><br>' +
+      '<a href="https://github.com/Blo-cK/XR-Questionnaire-Toolkit" target="_blank" rel="noopener noreferrer">https://github.com/Blo-cK/XR-Questionnaire-Toolkit</a></div>' +
+      '<div><strong>XRQT Editor (Repository):</strong><br>' +
+      '<a href="https://github.com/Blo-cK/XRQT-Editor" target="_blank" rel="noopener noreferrer">https://github.com/Blo-cK/XRQT-Editor</a></div>' +
+      "</div>" +
+      '<div class="sjs-ed-about-meta">' +
+      "<p>Licensed under <strong>Apache License 2.0</strong> – Copyright 2026 Robert Bienert.</p>" +
+      "<p>Developed as part of a master&#39;s thesis at Hochschule Karlsruhe, Institut für Intelligente Interaktion und Immersive Erfahrung (IIIX).</p>" +
+      "<p>XRQT is an independent open-source project and is not affiliated with or endorsed by Devsoft Baltic OÜ / SurveyJS.</p>" +
+      "</div>";
+
+    Modals.openModal({
+      title: "About XRQT Editor",
+      sizeClass: "sjs-ed-modal-md",
+      bodyEl: wrap,
+      buttons: [{ label: "Close", cls: "sjs-ed-btn-secondary" }]
+    });
+  }
+
   function requestSurveyExport(customJsonText, customFilename, parsedOverride) {
     if (SurveyEditor.JsonEditor) SurveyEditor.JsonEditor.flushLiveApply();
     State.flushDebouncedCommit();
@@ -138,6 +163,8 @@
     document.getElementById("sjs-btn-open").innerHTML = Icons.ui("upload") + " Open";
     document.getElementById("sjs-btn-export").innerHTML = Icons.ui("download") + " Export JSON";
     document.getElementById("sjs-btn-copy").innerHTML = Icons.ui("copy") + " Copy";
+    const aboutBtn = document.getElementById("sjs-btn-about");
+    if (aboutBtn) aboutBtn.innerHTML = Icons.ui("info");
 
     // Mount modules
     SurveyEditor.Toolbox.mount(document.getElementById("sjs-toolbox-panel"));
@@ -215,6 +242,7 @@
       State.redo();
     });
     document.getElementById("sjs-btn-project").addEventListener("click", openProjectModal);
+    if (aboutBtn) aboutBtn.addEventListener("click", openAboutModal);
 
     // Global Keyboard Shortcuts
     document.addEventListener("keydown", function (ev) {

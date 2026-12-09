@@ -69,7 +69,8 @@
     chevronRight: svg('<polyline points="7.5 5 12.5 10 7.5 15"/>'),
     chevronDown: svg('<polyline points="5 7.5 10 12.5 15 7.5"/>'),
     close: svg('<line x1="5" y1="5" x2="15" y2="15"/><line x1="15" y1="5" x2="5" y2="15"/>'),
-    reset: svg('<path d="M4.5 10a5.5 5.5 0 1 0 1.6-3.9"/><polyline points="4.5 3.5 4.5 6.5 7.5 6.5"/>')
+    reset: svg('<path d="M4.5 10a5.5 5.5 0 1 0 1.6-3.9"/><polyline points="4.5 3.5 4.5 6.5 7.5 6.5"/>'),
+    info: svg('<circle cx="10" cy="10" r="7.5"/><line x1="10" y1="9" x2="10" y2="14"/><circle cx="10" cy="6.2" r="0.7" fill="currentColor" stroke="none"/>')
   };
 
   SurveyEditor.Icons = {

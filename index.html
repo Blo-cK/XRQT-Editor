@@ -323,6 +323,14 @@ html, body {
   color: var(--ed-text);
 }
 
+.sjs-ed-brand-version {
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ed-text-muted);
+  margin-left: 4px;
+}
+
 .sjs-ed-brand-sub {
   font-weight: 500;
   font-size: 10px;
@@ -2945,6 +2953,54 @@ th:hover .sjs-ed-mdcol-del,
   display: flex;
   gap: 4px;
 }
+
+.sjs-ed-about-lead {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.sjs-ed-muted {
+  color: var(--ed-text-muted);
+  font-weight: 400;
+}
+
+.sjs-ed-about-links {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  background: var(--ed-surface-alt);
+  border: 1px solid var(--ed-border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.sjs-ed-about-links a {
+  color: var(--ed-blue);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.sjs-ed-about-links a:hover {
+  text-decoration: underline;
+}
+
+.sjs-ed-about-meta {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ed-border);
+  font-size: 12px;
+  color: var(--ed-text-muted);
+}
+
+.sjs-ed-about-meta p {
+  margin: 0 0 6px;
+}
+
+.sjs-ed-about-meta p:last-child {
+  margin-bottom: 0;
+}
   </style>
 </head>
 <body>
@@ -2953,7 +3009,7 @@ th:hover .sjs-ed-mdcol-del,
       <div class="sjs-ed-brand">
         <span class="sjs-ed-brand-badge">XRQT</span>
         <div class="sjs-ed-brand-text">
-          <span class="sjs-ed-brand-title">XRQT Editor</span>
+          <span class="sjs-ed-brand-title">XRQT Editor <span class="sjs-ed-brand-version">v1.0.0</span></span>
           <span class="sjs-ed-brand-sub">based on SurveyJS</span>
         </div>
       </div>
@@ -2981,6 +3037,7 @@ th:hover .sjs-ed-mdcol-del,
         <button type="button" id="sjs-btn-copy" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm" title="Copy Survey JSON to Clipboard">Copy</button>
         <button type="button" id="sjs-btn-export" class="sjs-ed-btn sjs-ed-btn-primary sjs-ed-btn-sm" title="Export Pure Survey JSON (Ctrl+S)">Export JSON</button>
         <button type="button" id="sjs-btn-project" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm" title="Project & Storage Options">Project</button>
+        <button type="button" id="sjs-btn-about" class="sjs-ed-icon-btn" title="About XRQT Editor & Unity Toolkit" aria-label="About XRQT Editor">i</button>
       </div>
     </header>
 
@@ -3115,7 +3172,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     chevronRight: svg('<polyline points="7.5 5 12.5 10 7.5 15"/>'),
     chevronDown: svg('<polyline points="5 7.5 10 12.5 15 7.5"/>'),
     close: svg('<line x1="5" y1="5" x2="15" y2="15"/><line x1="15" y1="5" x2="5" y2="15"/>'),
-    reset: svg('<path d="M4.5 10a5.5 5.5 0 1 0 1.6-3.9"/><polyline points="4.5 3.5 4.5 6.5 7.5 6.5"/>')
+    reset: svg('<path d="M4.5 10a5.5 5.5 0 1 0 1.6-3.9"/><polyline points="4.5 3.5 4.5 6.5 7.5 6.5"/>'),
+    info: svg('<circle cx="10" cy="10" r="7.5"/><line x1="10" y1="9" x2="10" y2="14"/><circle cx="10" cy="6.2" r="0.7" fill="currentColor" stroke="none"/>')
   };
 
   SurveyEditor.Icons = {
@@ -3421,7 +3479,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     "filter"
   ];
 
-  // Properties the XRQT Unity runtime evaluates (IMPLEMENTATION_PLAN_XRQT_PROPERTIES.md, "Property-Whitelist").
+  // Properties evaluated by the XRQT Unity runtime (v1.0.0).
   const XR_BASE_QUESTION_PROPS = [
     "name", "title", "description", "isRequired", "requiredIf", "requiredErrorText", "visible", "visibleIf",
     "showNumber", "validators", "resetValueIf", "setValueIf", "setValueExpression", "defaultValueExpression",
@@ -3433,7 +3491,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   ];
   const XR_CHECKBOX_PROPS = ["showSelectAllItem", "selectAllText", "minSelectedChoices", "maxSelectedChoices"];
 
-  // Central XRQT / XRToolkit support configuration (Phase 3.1 — fully supported VR-UI templates)
+  // Central XRQT support configuration (v1.0.0 — supported XR-UI templates)
   const XRTOOLKIT_CONFIG = {
     supportedProperties: {
       survey: [
@@ -4849,7 +4907,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       json: createBlankSurveyJSON()
     },
     xrToolkitSample: {
-      name: "XRToolkit Playtest Survey (XRQT Phase 3.1)",
+      name: "XRQT Playtest Survey",
       description: "Uses only XRQT-supported VR-UI templates (Single/Multiple Choice, Dropdown, Image Picker, Boolean, Rating, Matrix, Panels, visibleIf & Translations).",
       xrCompatible: true,
       json: {
@@ -11429,6 +11487,31 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     });
   }
 
+  function openAboutModal() {
+    const wrap = document.createElement("div");
+    wrap.innerHTML =
+      '<p class="sjs-ed-about-lead"><strong>XRQT Editor v1.0.0</strong> <span class="sjs-ed-muted">(based on SurveyJS Form Library v3.2.7)</span></p>' +
+      '<p class="sjs-ed-help-text">Offline-capable companion web editor for the <strong>XR Questionnaire Toolkit (XRQT)</strong> Unity package.</p>' +
+      '<div class="sjs-ed-about-links">' +
+      '<div><strong>XR Questionnaire Toolkit (Unity Package):</strong><br>' +
+      '<a href="https://github.com/Blo-cK/XR-Questionnaire-Toolkit" target="_blank" rel="noopener noreferrer">https://github.com/Blo-cK/XR-Questionnaire-Toolkit</a></div>' +
+      '<div><strong>XRQT Editor (Repository):</strong><br>' +
+      '<a href="https://github.com/Blo-cK/XRQT-Editor" target="_blank" rel="noopener noreferrer">https://github.com/Blo-cK/XRQT-Editor</a></div>' +
+      "</div>" +
+      '<div class="sjs-ed-about-meta">' +
+      "<p>Licensed under <strong>Apache License 2.0</strong> – Copyright 2026 Robert Bienert.</p>" +
+      "<p>Developed as part of a master&#39;s thesis at Hochschule Karlsruhe, Institut für Intelligente Interaktion und Immersive Erfahrung (IIIX).</p>" +
+      "<p>XRQT is an independent open-source project and is not affiliated with or endorsed by Devsoft Baltic OÜ / SurveyJS.</p>" +
+      "</div>";
+
+    Modals.openModal({
+      title: "About XRQT Editor",
+      sizeClass: "sjs-ed-modal-md",
+      bodyEl: wrap,
+      buttons: [{ label: "Close", cls: "sjs-ed-btn-secondary" }]
+    });
+  }
+
   function requestSurveyExport(customJsonText, customFilename, parsedOverride) {
     if (SurveyEditor.JsonEditor) SurveyEditor.JsonEditor.flushLiveApply();
     State.flushDebouncedCommit();
@@ -11468,6 +11551,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     document.getElementById("sjs-btn-open").innerHTML = Icons.ui("upload") + " Open";
     document.getElementById("sjs-btn-export").innerHTML = Icons.ui("download") + " Export JSON";
     document.getElementById("sjs-btn-copy").innerHTML = Icons.ui("copy") + " Copy";
+    const aboutBtn = document.getElementById("sjs-btn-about");
+    if (aboutBtn) aboutBtn.innerHTML = Icons.ui("info");
 
     // Mount modules
     SurveyEditor.Toolbox.mount(document.getElementById("sjs-toolbox-panel"));
@@ -11545,6 +11630,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       State.redo();
     });
     document.getElementById("sjs-btn-project").addEventListener("click", openProjectModal);
+    if (aboutBtn) aboutBtn.addEventListener("click", openAboutModal);
 
     // Global Keyboard Shortcuts
     document.addEventListener("keydown", function (ev) {
