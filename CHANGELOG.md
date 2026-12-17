@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-17
+
+### Changed
+- Renamed **Rating Scale** UI labels to **Likert Scale** across the toolbox, quick-add buttons, designer controls, and sample descriptions (SurveyJS JSON type `"rating"` remains unchanged).
+
+### Fixed
+- Wrapped long Likert scales (e.g. 20+ items) onto multiple lines inside the Designer card instead of overflowing past its right edge.
+
 ## [1.0.0] - 2026-12-09
 
 First public release, companion editor for [XR Questionnaire Toolkit (XRQT)](https://github.com/Blo-cK/XR-Questionnaire-Toolkit) 1.0.0.

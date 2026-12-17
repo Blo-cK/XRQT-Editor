@@ -102,7 +102,7 @@
   function openAboutModal() {
     const wrap = document.createElement("div");
     wrap.innerHTML =
-      '<p class="sjs-ed-about-lead"><strong>XRQT Editor v1.0.0</strong> <span class="sjs-ed-muted">(based on SurveyJS Form Library v3.2.7)</span></p>' +
+      '<p class="sjs-ed-about-lead"><strong>XRQT Editor v1.0.1</strong> <span class="sjs-ed-muted">(based on SurveyJS Form Library v3.2.7)</span></p>' +
       '<p class="sjs-ed-help-text">Offline-capable companion web editor for the <strong>XR Questionnaire Toolkit (XRQT)</strong> Unity package.</p>' +
       '<div class="sjs-ed-about-links">' +
       '<div><strong>XR Questionnaire Toolkit (Unity Package):</strong><br>' +

@@ -41,7 +41,7 @@
     },
     xrToolkitSample: {
       name: "XRQT Playtest Survey",
-      description: "Uses only XRQT-supported VR-UI templates (Single/Multiple Choice, Dropdown, Image Picker, Boolean, Rating, Matrix, Panels, visibleIf & Translations).",
+      description: "Uses only XRQT-supported VR-UI templates (Single/Multiple Choice, Dropdown, Image Picker, Boolean, Likert Scale, Matrix, Panels, visibleIf & Translations).",
       xrCompatible: true,
       json: {
         title: {
@@ -49,8 +49,8 @@
           de: "XR-Playtest-Auswertung"
         },
         description: {
-          default: "Compatible with XRQT (Choice, Dropdown, Image Choice, Boolean, Rating, Matrix, Panels, visibleIf).",
-          de: "Kompatibel mit XRQT (Auswahl, Dropdown, Bildauswahl, Ja/Nein, Bewertung, Matrix, Panels, visibleIf)."
+          default: "Compatible with XRQT (Choice, Dropdown, Image Choice, Boolean, Likert Scale, Matrix, Panels, visibleIf).",
+          de: "Kompatibel mit XRQT (Auswahl, Dropdown, Bildauswahl, Ja/Nein, Likert-Skala, Matrix, Panels, visibleIf)."
         },
         showProgressBar: true,
         progressBarLocation: "top",

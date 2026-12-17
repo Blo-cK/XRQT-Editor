@@ -1749,12 +1749,13 @@ th:hover .sjs-ed-mdcol-del,
 .sjs-ed-rating-widget {
   display: flex;
   max-width: 100%;
+  min-width: 0;
 }
 
 /* External: min (left) and max (right) beside the scale, neutral centered above the middle button */
 .sjs-ed-rating-widget.is-external {
   display: inline-grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: auto minmax(0, auto) auto;
   grid-template-areas:
     ". neutral ."
     "min scale max";
@@ -1777,7 +1778,8 @@ th:hover .sjs-ed-mdcol-del,
 
 .sjs-ed-rating-widget.is-external .sjs-ed-rating-scale {
   grid-area: scale;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: center;
   justify-self: center;
 }
 
@@ -1790,6 +1792,8 @@ th:hover .sjs-ed-mdcol-del,
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .sjs-ed-rate-desc-input {

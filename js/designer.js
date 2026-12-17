@@ -695,7 +695,7 @@
     if (type === "rating") {
       const rateMode = getRatingLabelMode(el);
       html +=
-        '<div class="sjs-ed-rate-mode-toggle" role="group" aria-label="Rating label layout" title="Rating label layout">' +
+        '<div class="sjs-ed-rate-mode-toggle" role="group" aria-label="Likert Scale label layout" title="Likert Scale label layout">' +
         '<button type="button" class="sjs-ed-rate-mode-btn' + (rateMode === "external" ? " active" : "") + '" data-rate-mode="external" title="External Labels: Min / Max left and right of the scale, Neutral above the middle (minRateDescription, rateValues[mid].text, maxRateDescription)">External Labels</button>' +
         '<button type="button" class="sjs-ed-rate-mode-btn' + (rateMode === "internal" ? " active" : "") + '" data-rate-mode="internal" title="Internal Labels: labels directly on the buttons (rateValues[].text)">Internal Labels</button>' +
         "</div>";
@@ -784,7 +784,7 @@
                 ["radiogroup", "Radio Group"],
                 ["checkbox", "Checkboxes"],
                 ["dropdown", "Dropdown"],
-                ["rating", "Rating Scale"],
+                ["rating", "Likert Scale"],
                 ["matrix", "Matrix"],
                 ["imagepicker", "Image Picker"],
                 ["boolean", "Yes/No"],
@@ -795,7 +795,7 @@
                 ["radiogroup", "Radio Group"],
                 ["checkbox", "Checkboxes"],
                 ["dropdown", "Dropdown"],
-                ["rating", "Rating Scale"],
+                ["rating", "Likert Scale"],
                 ["matrix", "Matrix"]
               ];
         html += '<div class="sjs-ed-empty-dz sjs-ed-empty-welcome" data-dz-index="0">';
@@ -941,7 +941,7 @@
 
       html += '<div class="sjs-ed-page-footer">';
       if (editorMode === "xrtoolkit") {
-        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Rating Scale</button>";
+        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Likert Scale</button>";
         html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-matrix" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Matrix</button>";
       } else {
         html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
@@ -1309,7 +1309,7 @@
           State.flushDebouncedCommit();
           const target = btn.getAttribute("data-rate-mode");
           if (switchRatingLabelMode(el, target)) {
-            State.commitChange(target === "external" ? "Rating: External Labels" : "Rating: Internal Labels");
+            State.commitChange(target === "external" ? "Likert Scale: External Labels" : "Likert Scale: Internal Labels");
           }
         });
       });
@@ -1490,7 +1490,7 @@
       });
     });
 
-    // Rating Scale: External min / max labels
+    // Likert Scale: External min / max labels
     const minRateIn = bodyEl.querySelector(".sjs-ed-rate-min-input");
     if (minRateIn) {
       minRateIn.addEventListener("input", function () {
@@ -1508,7 +1508,7 @@
       maxRateIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
     }
 
-    // Rating Scale: per-item labels (External neutral field + Internal button labels) -> rateValues[idx].text
+    // Likert Scale: per-item labels (External neutral field + Internal button labels) -> rateValues[idx].text
     bodyEl.querySelectorAll(".sjs-ed-rate-item-input").forEach(function (inp) {
       const idx = Number(inp.getAttribute("data-rate-idx"));
       const isButton = inp.classList.contains("sjs-ed-rate-btn-input");
@@ -1527,14 +1527,14 @@
         }
         inp.classList.toggle("has-label", !isBlank);
         if (isButton) autosizeRateButton(inp);
-        State.scheduleDebouncedCommit("Edit Rating Label");
+        State.scheduleDebouncedCommit("Edit Likert Scale Label");
       });
       inp.addEventListener("blur", function () {
         if (inp.value.trim() === "" && inp.value !== "") {
           inp.value = "";
         }
         if (maybeRevertAutoGenerate(el)) {
-          State.commitChange("Reset Rating Labels");
+          State.commitChange("Reset Likert Scale Labels");
         } else {
           State.flushDebouncedCommit();
         }

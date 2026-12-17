@@ -1951,12 +1951,13 @@ th:hover .sjs-ed-mdcol-del,
 .sjs-ed-rating-widget {
   display: flex;
   max-width: 100%;
+  min-width: 0;
 }
 
 /* External: min (left) and max (right) beside the scale, neutral centered above the middle button */
 .sjs-ed-rating-widget.is-external {
   display: inline-grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: auto minmax(0, auto) auto;
   grid-template-areas:
     ". neutral ."
     "min scale max";
@@ -1979,7 +1980,8 @@ th:hover .sjs-ed-mdcol-del,
 
 .sjs-ed-rating-widget.is-external .sjs-ed-rating-scale {
   grid-area: scale;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: center;
   justify-self: center;
 }
 
@@ -1992,6 +1994,8 @@ th:hover .sjs-ed-mdcol-del,
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .sjs-ed-rate-desc-input {
@@ -3009,7 +3013,7 @@ th:hover .sjs-ed-mdcol-del,
       <div class="sjs-ed-brand">
         <span class="sjs-ed-brand-badge">XRQT</span>
         <div class="sjs-ed-brand-text">
-          <span class="sjs-ed-brand-title">XRQT Editor <span class="sjs-ed-brand-version">v1.0.0</span></span>
+          <span class="sjs-ed-brand-title">XRQT Editor <span class="sjs-ed-brand-version">v1.0.1</span></span>
           <span class="sjs-ed-brand-sub">based on SurveyJS</span>
         </div>
       </div>
@@ -3381,7 +3385,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       category: "Boolean & Scale",
       items: [
         { type: "boolean", label: "Yes/No (Boolean)", shortLabel: "Boolean" },
-        { type: "rating", label: "Rating Scale", shortLabel: "Rating Scale", convertibleGroup: "scale" },
+        { type: "rating", label: "Likert Scale", shortLabel: "Likert Scale", convertibleGroup: "scale" },
         { type: "slider", label: "Slider", shortLabel: "Slider", convertibleGroup: "scale" }
       ]
     },
@@ -4908,7 +4912,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     },
     xrToolkitSample: {
       name: "XRQT Playtest Survey",
-      description: "Uses only XRQT-supported VR-UI templates (Single/Multiple Choice, Dropdown, Image Picker, Boolean, Rating, Matrix, Panels, visibleIf & Translations).",
+      description: "Uses only XRQT-supported VR-UI templates (Single/Multiple Choice, Dropdown, Image Picker, Boolean, Likert Scale, Matrix, Panels, visibleIf & Translations).",
       xrCompatible: true,
       json: {
         title: {
@@ -4916,8 +4920,8 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           de: "XR-Playtest-Auswertung"
         },
         description: {
-          default: "Compatible with XRQT (Choice, Dropdown, Image Choice, Boolean, Rating, Matrix, Panels, visibleIf).",
-          de: "Kompatibel mit XRQT (Auswahl, Dropdown, Bildauswahl, Ja/Nein, Bewertung, Matrix, Panels, visibleIf)."
+          default: "Compatible with XRQT (Choice, Dropdown, Image Choice, Boolean, Likert Scale, Matrix, Panels, visibleIf).",
+          de: "Kompatibel mit XRQT (Auswahl, Dropdown, Bildauswahl, Ja/Nein, Likert-Skala, Matrix, Panels, visibleIf)."
         },
         showProgressBar: true,
         progressBarLocation: "top",
@@ -7272,7 +7276,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
     if (type === "rating") {
       const rateMode = getRatingLabelMode(el);
       html +=
-        '<div class="sjs-ed-rate-mode-toggle" role="group" aria-label="Rating label layout" title="Rating label layout">' +
+        '<div class="sjs-ed-rate-mode-toggle" role="group" aria-label="Likert Scale label layout" title="Likert Scale label layout">' +
         '<button type="button" class="sjs-ed-rate-mode-btn' + (rateMode === "external" ? " active" : "") + '" data-rate-mode="external" title="External Labels: Min / Max left and right of the scale, Neutral above the middle (minRateDescription, rateValues[mid].text, maxRateDescription)">External Labels</button>' +
         '<button type="button" class="sjs-ed-rate-mode-btn' + (rateMode === "internal" ? " active" : "") + '" data-rate-mode="internal" title="Internal Labels: labels directly on the buttons (rateValues[].text)">Internal Labels</button>' +
         "</div>";
@@ -7361,7 +7365,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
                 ["radiogroup", "Radio Group"],
                 ["checkbox", "Checkboxes"],
                 ["dropdown", "Dropdown"],
-                ["rating", "Rating Scale"],
+                ["rating", "Likert Scale"],
                 ["matrix", "Matrix"],
                 ["imagepicker", "Image Picker"],
                 ["boolean", "Yes/No"],
@@ -7372,7 +7376,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
                 ["radiogroup", "Radio Group"],
                 ["checkbox", "Checkboxes"],
                 ["dropdown", "Dropdown"],
-                ["rating", "Rating Scale"],
+                ["rating", "Likert Scale"],
                 ["matrix", "Matrix"]
               ];
         html += '<div class="sjs-ed-empty-dz sjs-ed-empty-welcome" data-dz-index="0">';
@@ -7518,7 +7522,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
 
       html += '<div class="sjs-ed-page-footer">';
       if (editorMode === "xrtoolkit") {
-        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Rating Scale</button>";
+        html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Likert Scale</button>";
         html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-matrix" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Matrix</button>";
       } else {
         html += '<button type="button" class="sjs-ed-btn sjs-ed-btn-secondary sjs-ed-btn-sm sjs-ed-pg-add-q" data-page-name="' + Schema.escapeHtml(page.name) + '">' + Icons.ui("plus") + " Add Question</button>";
@@ -7886,7 +7890,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
           State.flushDebouncedCommit();
           const target = btn.getAttribute("data-rate-mode");
           if (switchRatingLabelMode(el, target)) {
-            State.commitChange(target === "external" ? "Rating: External Labels" : "Rating: Internal Labels");
+            State.commitChange(target === "external" ? "Likert Scale: External Labels" : "Likert Scale: Internal Labels");
           }
         });
       });
@@ -8067,7 +8071,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       });
     });
 
-    // Rating Scale: External min / max labels
+    // Likert Scale: External min / max labels
     const minRateIn = bodyEl.querySelector(".sjs-ed-rate-min-input");
     if (minRateIn) {
       minRateIn.addEventListener("input", function () {
@@ -8085,7 +8089,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
       maxRateIn.addEventListener("blur", function () { State.flushDebouncedCommit(); });
     }
 
-    // Rating Scale: per-item labels (External neutral field + Internal button labels) -> rateValues[idx].text
+    // Likert Scale: per-item labels (External neutral field + Internal button labels) -> rateValues[idx].text
     bodyEl.querySelectorAll(".sjs-ed-rate-item-input").forEach(function (inp) {
       const idx = Number(inp.getAttribute("data-rate-idx"));
       const isButton = inp.classList.contains("sjs-ed-rate-btn-input");
@@ -8104,14 +8108,14 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
         }
         inp.classList.toggle("has-label", !isBlank);
         if (isButton) autosizeRateButton(inp);
-        State.scheduleDebouncedCommit("Edit Rating Label");
+        State.scheduleDebouncedCommit("Edit Likert Scale Label");
       });
       inp.addEventListener("blur", function () {
         if (inp.value.trim() === "" && inp.value !== "") {
           inp.value = "";
         }
         if (maybeRevertAutoGenerate(el)) {
-          State.commitChange("Reset Rating Labels");
+          State.commitChange("Reset Likert Scale Labels");
         } else {
           State.flushDebouncedCommit();
         }
@@ -11490,7 +11494,7 @@ class Zp{constructor(e,t,s,i){if(isNaN(e)||isNaN(t))throw new Error(`Point is in
   function openAboutModal() {
     const wrap = document.createElement("div");
     wrap.innerHTML =
-      '<p class="sjs-ed-about-lead"><strong>XRQT Editor v1.0.0</strong> <span class="sjs-ed-muted">(based on SurveyJS Form Library v3.2.7)</span></p>' +
+      '<p class="sjs-ed-about-lead"><strong>XRQT Editor v1.0.1</strong> <span class="sjs-ed-muted">(based on SurveyJS Form Library v3.2.7)</span></p>' +
       '<p class="sjs-ed-help-text">Offline-capable companion web editor for the <strong>XR Questionnaire Toolkit (XRQT)</strong> Unity package.</p>' +
       '<div class="sjs-ed-about-links">' +
       '<div><strong>XR Questionnaire Toolkit (Unity Package):</strong><br>' +

@@ -54,7 +54,7 @@
       category: "Boolean & Scale",
       items: [
         { type: "boolean", label: "Yes/No (Boolean)", shortLabel: "Boolean" },
-        { type: "rating", label: "Rating Scale", shortLabel: "Rating Scale", convertibleGroup: "scale" },
+        { type: "rating", label: "Likert Scale", shortLabel: "Likert Scale", convertibleGroup: "scale" },
         { type: "slider", label: "Slider", shortLabel: "Slider", convertibleGroup: "scale" }
       ]
     },
